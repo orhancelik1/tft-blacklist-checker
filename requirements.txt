@@ -1,18 +1,18 @@
-# Core dependencies (pure CPU, no CUDA required)
-rapidocr>=3.10.0
+# Core dependencies (pure CPU, zero OpenCV, no CUDA required)
 onnxruntime>=1.19.0
-requests>=2.31.0
-mss>=9.0.1
+numpy>=1.26.0
 pillow>=10.0.0
+mss>=9.0.1
 pynput>=1.7.7
 pystray>=0.19.5
+requests>=2.31.0
 rich>=13.7.0
-numpy>=1.26.0
 
 # Build / packaging (optional, only needed to compile standalone .exe)
 # pyinstaller>=6.10.0
 
-# Optional alternative OCR backends (uncomment only if switching ocr.engine in config.json):
+# Optional alternative OCR backends:
+# rapidocr>=3.10.0
 # winrt-runtime>=3.0.0
 # winrt-Windows.Media.Ocr>=3.0.0
 # winrt-Windows.Graphics.Imaging>=3.0.0

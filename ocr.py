@@ -9,7 +9,8 @@ import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Sequence
+from pathlib import Path
+from typing import Any, Callable, Sequence
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -43,7 +44,7 @@ class OcrScanResult:
 
 
 _TAG_PATTERN = re.compile(
-    r"(?<!\w)([^\W\s]{2,32})\s*#\s*([0-9ЗзОоOoIl]{4})(?![0-9A-Za-z\u0400-\u052F])",
+    r"(?<!\w)([^\W\s]{2,32})\s*#\s*([0-9ЗзОоOoIl]{4})(?!\w)",
     re.UNICODE,
 )
 
@@ -222,11 +223,42 @@ class OcrBackend(ABC):
     def recognize(self, image: Image.Image) -> list[OcrTextBox]:
         """Run OCR on a preprocessed RGB PIL image and return recognized text boxes."""
 
-    def warmup(self) -> None:
+    def warmup(self, on_progress: Callable[[str, float], None] | None = None) -> None:
         """Optional model warmup at startup so the first live scan is fast."""
 
     def get_startup_notes(self) -> list[str]:
         return []
+
+
+class OnnxOcrBackend(OcrBackend):
+    """Lightweight zero-OpenCV multi-script PP-OCRv5 CPU backend (Latin, Cyrillic, CN/JP, KR)."""
+
+    def __init__(self, onnx_cfg: dict[str, Any]) -> None:
+        from onnx_ocr import DEFAULT_SCRIPTS, OnnxMultiScriptEngine
+
+        raw_scripts = onnx_cfg.get("scripts", list(DEFAULT_SCRIPTS))
+        scripts = tuple(str(s).lower() for s in raw_scripts if str(s).strip())
+        custom_dir_raw = onnx_cfg.get("models_dir")
+        custom_dir = Path(custom_dir_raw) if custom_dir_raw else None
+
+        self._engine = OnnxMultiScriptEngine(
+            scripts=scripts or DEFAULT_SCRIPTS,
+            custom_models_dir=custom_dir,
+            text_score=float(onnx_cfg.get("text_score", 0.35)),
+            det_thresh=float(onnx_cfg.get("det_thresh", 0.30)),
+            box_thresh=float(onnx_cfg.get("box_thresh", 0.45)),
+        )
+        self.name = self._engine.display_name
+
+    def warmup(self, on_progress: Callable[[str, float], None] | None = None) -> None:
+        self._engine.ensure_ready(on_progress=on_progress)
+        _ = self.recognize(_make_warmup_image())
+
+    def recognize(self, image: Image.Image) -> list[OcrTextBox]:
+        return [
+            OcrTextBox(text=txt, confidence=conf, bbox=bbox)
+            for txt, conf, bbox in self._engine.recognize_image(image)
+        ]
 
 
 def _make_warmup_image() -> Image.Image:
@@ -279,7 +311,7 @@ class RapidOcrBackend(OcrBackend):
             }
         )
 
-    def warmup(self) -> None:
+    def warmup(self, on_progress: Callable[[str, float], None] | None = None) -> None:
         _ = self.recognize(_make_warmup_image())
         logging.getLogger("RapidOCR").setLevel(logging.ERROR)
 
@@ -433,7 +465,9 @@ class EasyOcrBackend(OcrBackend):
 
 def create_ocr_backend(ocr_cfg: dict[str, Any]) -> OcrBackend:
     """Instantiate the configured modular OCR engine."""
-    engine = str(ocr_cfg.get("engine", "rapidocr")).lower()
+    engine = str(ocr_cfg.get("engine", "onnx")).lower()
+    if engine == "onnx":
+        return OnnxOcrBackend(ocr_cfg.get("onnx", {}))
     if engine == "rapidocr":
         return RapidOcrBackend(ocr_cfg.get("rapidocr", {}))
     if engine == "windows":

@@ -1,4 +1,4 @@
-name: Build & Release Windows Desktop App
+name: Build & Release Windows Installer
 
 on:
   push:
@@ -24,17 +24,17 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install dependencies
+      - name: Install core dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Compile check & unit tests
         run: |
-          python -m py_compile main.py launcher.py service.py overlay.py region_selector.py tft_api.py mouse_trigger.py window_match.py capture.py ocr.py hotkeys.py clipboard_utils.py audio.py config.py paths.py tray.py
+          python -m py_compile main.py launcher.py service.py overlay.py region_selector.py tft_api.py mouse_trigger.py window_match.py capture.py ocr.py onnx_ocr.py hotkeys.py clipboard_utils.py audio.py config.py paths.py tray.py updater.py version.py
           python -m unittest discover -s tests -v
 
-  build-windows:
+  build-installer:
     needs: test
     runs-on: windows-latest
     steps:
@@ -52,22 +52,33 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Build standalone TFT-Blacklist-Checker.exe & ZIP
+      - name: Ensure Inno Setup 6 is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -and -not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build TFT-Blacklist-Checker-Setup.exe & SHA256SUMS.txt
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $ver = if ($tag -match '^v(.+)$') { $Matches[1] } else { "dev" }
+          $ver = if ($tag -match '^v(.+)$') { $Matches[1] } else { (python -c "from version import __version__; print(__version__)").Trim() }
           .\build_exe.ps1 -Version $ver
 
-      - name: Upload Windows build artifact
+      - name: Upload Windows Installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TFT-Blacklist-Checker-win64
-          path: dist/TFT-Blacklist-Checker-*-win64.zip
+          name: TFT-Blacklist-Checker-Setup-win64
+          path: |
+            dist/TFT-Blacklist-Checker-Setup-v*.exe
+            dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: dist/TFT-Blacklist-Checker-*-win64.zip
+          files: |
+            dist/TFT-Blacklist-Checker-Setup-v*.exe
+            dist/SHA256SUMS.txt

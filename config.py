@@ -66,7 +66,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "padding": 20,
     },
     "ocr": {
-        "engine": "rapidocr",  # "rapidocr", "windows", or "easyocr"
+        "engine": "onnx",  # "onnx" (zero-OpenCV multi-script), "rapidocr", "windows", or "easyocr"
+        "onnx": {
+            "scripts": ["cyrillic", "cjk", "korean"],
+            "text_score": 0.35,
+            "det_thresh": 0.30,
+            "box_thresh": 0.45,
+        },
         "rapidocr": {
             "rec_lang": "cyrillic",
             "ocr_version": "PP-OCRv5",
@@ -129,6 +135,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "launcher": {
         "close_to_tray": True,
         "start_minimized": False,
+    },
+    "updates": {
+        "auto_check": True,
     },
 }
 
@@ -197,9 +206,9 @@ def validate_config(cfg: dict[str, Any]) -> None:
         raise ValueError(f"preprocessing.scale_factor must be in (0, 8], got {scale}")
 
     engine = str(cfg["ocr"]["engine"]).lower()
-    if engine not in ("rapidocr", "windows", "easyocr"):
+    if engine not in ("onnx", "rapidocr", "windows", "easyocr"):
         raise ValueError(
-            f"ocr.engine must be 'rapidocr', 'windows', or 'easyocr', got {engine!r}"
+            f"ocr.engine must be 'onnx', 'rapidocr', 'windows', or 'easyocr', got {engine!r}"
         )
     cfg["ocr"]["engine"] = engine
 

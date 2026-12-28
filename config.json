@@ -55,7 +55,17 @@
     "padding": 20
   },
   "ocr": {
-    "engine": "rapidocr",
+    "engine": "onnx",
+    "onnx": {
+      "scripts": [
+        "cyrillic",
+        "cjk",
+        "korean"
+      ],
+      "text_score": 0.35,
+      "det_thresh": 0.3,
+      "box_thresh": 0.45
+    },
     "rapidocr": {
       "rec_lang": "cyrillic",
       "ocr_version": "PP-OCRv5",
@@ -162,5 +172,8 @@
   "launcher": {
     "close_to_tray": true,
     "start_minimized": false
+  },
+  "updates": {
+    "auto_check": true
   }
 }

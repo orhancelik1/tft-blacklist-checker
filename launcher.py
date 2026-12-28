@@ -13,6 +13,8 @@ from paths import icon_path
 from region_selector import RegionSelectorDialog, show_region_highlight
 from service import HistoryEntry, OverlayService
 from tray import SystemTrayController
+from updater import UpdateInfo
+from version import __version__
 from window_match import is_running_as_admin
 
 _POS_OPTIONS: list[tuple[str, str]] = [
@@ -44,9 +46,10 @@ class LauncherApp:
         self._selector_open = False
         self._tray_hint_shown = False
         self._quitting = False
+        self._pending_update: UpdateInfo | None = None
 
         self.root = tk.Tk()
-        self.root.title("TFT Blacklist Checker")
+        self.root.title(f"TFT Blacklist Checker v{__version__}")
         self.root.geometry("620x720")
         self.root.minsize(560, 640)
         self.root.configure(bg="#11100E")
@@ -138,6 +141,14 @@ class LauncherApp:
             arrowcolor=gold,
             bordercolor="#4A3F31",
         )
+        style.configure(
+            "Gold.Horizontal.TProgressbar",
+            troughcolor="#26221D",
+            background="#C8A86B",
+            bordercolor="#383026",
+            lightcolor="#D4B475",
+            darkcolor="#A67C37",
+        )
 
     def _build_ui(self) -> None:
         bg = "#11100E"
@@ -157,14 +168,26 @@ class LauncherApp:
         title_col = tk.Frame(header, bg=bg)
         title_col.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
+        title_line = tk.Frame(title_col, bg=bg)
+        title_line.pack(fill=tk.X)
+
         tk.Label(
-            title_col,
+            title_line,
             text="TFT BLACKLIST CHECKER",
             bg=bg,
             fg=gold,
             font=("Segoe UI", 15, "bold"),
             anchor="w",
-        ).pack(fill=tk.X)
+        ).pack(side=tk.LEFT)
+
+        tk.Label(
+            title_line,
+            text=f"v{__version__}",
+            bg=bg,
+            fg=muted,
+            font=("Segoe UI", 9),
+            anchor="sw",
+        ).pack(side=tk.LEFT, padx=(8, 0), pady=(5, 0))
 
         self._ocr_status_var = tk.StringVar(value="Loading local CPU OCR model...")
         self._ocr_status_lbl = tk.Label(
@@ -176,6 +199,13 @@ class LauncherApp:
             anchor="w",
         )
         self._ocr_status_lbl.pack(fill=tk.X)
+
+        self._ocr_progress = ttk.Progressbar(
+            title_col,
+            mode="determinate",
+            maximum=100,
+            style="Gold.Horizontal.TProgressbar",
+        )
 
         btn_col = tk.Frame(header, bg=bg)
         btn_col.pack(side=tk.RIGHT)
@@ -210,6 +240,47 @@ class LauncherApp:
             cursor="hand2",
             font=("Segoe UI", 9),
         ).pack(side=tk.LEFT)
+
+        # --- Auto-Update Banner (hidden until a newer GitHub release is found) ---
+        self._update_banner = tk.Frame(
+            container, bg="#172A1E", highlightbackground="#2E7D4A", highlightthickness=1, padx=10, pady=7
+        )
+        upd_top = tk.Frame(self._update_banner, bg="#172A1E")
+        upd_top.pack(fill=tk.X)
+
+        self._update_var = tk.StringVar(value="")
+        tk.Label(
+            upd_top,
+            textvariable=self._update_var,
+            bg="#172A1E",
+            fg="#D1FAE5",
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        self._update_btn = tk.Button(
+            upd_top,
+            text="Download & Install Update",
+            command=self._start_update_install,
+            bg="#22C55E",
+            fg="#09150E",
+            activebackground="#4ADE80",
+            activeforeground="#09150E",
+            relief="flat",
+            padx=10,
+            pady=4,
+            cursor="hand2",
+            font=("Segoe UI", 8, "bold"),
+        )
+        self._update_btn.pack(side=tk.RIGHT)
+
+        self._update_progress = ttk.Progressbar(
+            self._update_banner,
+            mode="determinate",
+            maximum=100,
+            style="Gold.Horizontal.TProgressbar",
+        )
+        self._header_widget = header
 
         if not is_running_as_admin():
             adm = tk.Frame(
@@ -557,6 +628,21 @@ class LauncherApp:
 
         tk.Button(
             footer_row,
+            text="Check Updates",
+            command=self._manual_check_updates,
+            bg="#2A251F",
+            fg=fg,
+            activebackground="#3A332A",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            padx=9,
+            pady=2,
+            cursor="hand2",
+            font=("Segoe UI", 8),
+        ).pack(side=tk.RIGHT, padx=(0, 6))
+
+        tk.Button(
+            footer_row,
             text="Quit",
             command=self.quit_app,
             bg="#3A1D1D",
@@ -683,6 +769,19 @@ class LauncherApp:
             cmd = self.service.copy_tag_command(str(vals[1]), notify=True)
             self._footer_var.set(f"Copied to clipboard: {cmd}")
 
+    def _manual_check_updates(self) -> None:
+        self._footer_var.set("Checking GitHub Releases for updates...")
+        self.service.check_updates_async(silent_if_latest=False)
+
+    def _start_update_install(self) -> None:
+        if self._pending_update is None:
+            return
+        self._update_btn.configure(state=tk.DISABLED, text="Downloading...")
+        if not self._update_progress.winfo_ismapped():
+            self._update_progress.pack(fill=tk.X, pady=(6, 0))
+        self._update_progress["value"] = 0
+        self.service.install_update_async(self._pending_update)
+
     def _drain_events(self) -> None:
         while True:
             try:
@@ -693,12 +792,50 @@ class LauncherApp:
             if ev_type == "ocr_loading":
                 self._ocr_status_var.set(str(data.get("message", "Loading OCR model...")))
                 self._ocr_status_lbl.configure(fg="#F59E0B")
+            elif ev_type == "ocr_progress":
+                self._ocr_status_var.set(str(data.get("message", "Downloading OCR models...")))
+                self._ocr_status_lbl.configure(fg="#F59E0B")
+                if not self._ocr_progress.winfo_ismapped():
+                    self._ocr_progress.pack(fill=tk.X, pady=(3, 0))
+                self._ocr_progress["value"] = max(0, min(100, int(float(data.get("progress", 0.0)) * 100)))
             elif ev_type == "ocr_ready":
+                if self._ocr_progress.winfo_ismapped():
+                    self._ocr_progress.pack_forget()
                 self._ocr_status_var.set(f"Ready • {data.get('engine_name', 'OCR')}")
                 self._ocr_status_lbl.configure(fg="#4ADE80")
             elif ev_type == "ocr_failed":
+                if self._ocr_progress.winfo_ismapped():
+                    self._ocr_progress.pack_forget()
                 self._ocr_status_var.set(f"OCR Error: {data.get('error', '')}")
                 self._ocr_status_lbl.configure(fg="#EF4444")
+            elif ev_type == "update_available":
+                info: UpdateInfo = data["info"]
+                self._pending_update = info
+                size_mb = (
+                    f" ({info.installer_size / (1024 * 1024):.1f} MB)"
+                    if info.installer_size > 0
+                    else ""
+                )
+                self._update_var.set(f"Update available: v{info.latest_version}{size_mb}")
+                self._update_btn.configure(state=tk.NORMAL, text="Download & Install Update")
+                if not self._update_banner.winfo_ismapped():
+                    self._update_banner.pack(fill=tk.X, pady=(0, 10), after=self._header_widget)
+                self._footer_var.set(f"New release v{info.latest_version} available on GitHub.")
+            elif ev_type == "update_up_to_date":
+                self._footer_var.set(f"You are on the latest version (v{__version__}).")
+            elif ev_type == "update_progress":
+                self._update_var.set(str(data.get("message", "Downloading update...")))
+                self._update_progress["value"] = max(
+                    0, min(100, int(float(data.get("progress", 0.0)) * 100))
+                )
+            elif ev_type == "update_launching":
+                self._update_var.set(f"Installing v{data.get('version', '')} — restarting...")
+                self.root.after(250, self.quit_app)
+            elif ev_type == "update_error":
+                self._update_btn.configure(state=tk.NORMAL, text="Retry Update")
+                if self._update_progress.winfo_ismapped():
+                    self._update_progress.pack_forget()
+                self._footer_var.set(f"Update error: {data.get('error', '')}")
             elif ev_type == "config_changed":
                 self._auto_rc_var.set(bool(self.cfg["trigger"].get("auto_right_click", True)))
                 self._copy_cmd_var.set(bool(self.cfg["clipboard"].get("copy_discord_cmd", True)))

@@ -10,8 +10,9 @@ __pycache__/
 build/
 dist/
 
-# Runtime debug captures and logs
+# Runtime debug captures, cached ONNX models, and logs
 debug/
+models/
 *.log
 .write_probe.tmp
 

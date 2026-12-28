@@ -24,6 +24,12 @@ from mouse_trigger import MouseRightClickTrigger
 from ocr import OcrBackend, create_ocr_backend, run_ocr_and_extract
 from overlay import ToastMessage, ToastOverlayManager
 from tft_api import BlacklistLookupResult, TftBlacklistClient
+from updater import (
+    UpdateInfo,
+    check_for_updates,
+    download_update_installer,
+    launch_installer_and_replace,
+)
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,7 @@ class OverlayService:
         self._paused = False
         self._last_tag: str | None = None
         self._started = False
+        self._updating = False
 
     def _emit(self, event_type: str, **payload: Any) -> None:
         if self._on_event is not None:
@@ -129,11 +136,18 @@ class OverlayService:
         else:
             self._init_ocr_worker()
 
+        if bool(self.cfg.get("updates", {}).get("auto_check", True)):
+            self.check_updates_async(silent_if_latest=True)
+
     def _init_ocr_worker(self) -> None:
         self._emit("ocr_loading", message="Loading local CPU OCR model...")
         try:
             backend = create_ocr_backend(self.cfg["ocr"])
-            backend.warmup()
+            backend.warmup(
+                on_progress=lambda msg, frac: self._emit(
+                    "ocr_progress", message=msg, progress=frac
+                )
+            )
             self.ocr_backend = backend
             self.ocr_error = None
             self.ocr_ready.set()
@@ -142,6 +156,52 @@ class OverlayService:
             self.ocr_error = str(exc)
             self.ocr_ready.set()
             self._emit("ocr_failed", error=str(exc))
+
+    def check_updates_async(self, silent_if_latest: bool = False) -> None:
+        """Check GitHub Releases in the background for a newer Setup.exe installer."""
+        threading.Thread(
+            target=self._check_updates_worker,
+            args=(silent_if_latest,),
+            name="UpdateChecker",
+            daemon=True,
+        ).start()
+
+    def _check_updates_worker(self, silent_if_latest: bool) -> None:
+        try:
+            info = check_for_updates()
+            if info is not None:
+                self._emit("update_available", info=info)
+            elif not silent_if_latest:
+                self._emit("update_up_to_date")
+        except Exception as exc:
+            if not silent_if_latest:
+                self._emit("update_error", error=str(exc))
+
+    def install_update_async(self, info: UpdateInfo) -> None:
+        """Download, verify SHA-256, launch silent installer, and signal app exit."""
+        if self._updating:
+            return
+        self._updating = True
+        threading.Thread(
+            target=self._install_update_worker,
+            args=(info,),
+            name="UpdateInstaller",
+            daemon=True,
+        ).start()
+
+    def _install_update_worker(self, info: UpdateInfo) -> None:
+        try:
+            installer_path = download_update_installer(
+                info,
+                on_progress=lambda msg, frac: self._emit(
+                    "update_progress", message=msg, progress=frac
+                ),
+            )
+            launch_installer_and_replace(installer_path)
+            self._emit("update_launching", version=info.latest_version)
+        except Exception as exc:
+            self._updating = False
+            self._emit("update_error", error=str(exc))
 
     def stop(self) -> None:
         self.mouse_trigger.stop()

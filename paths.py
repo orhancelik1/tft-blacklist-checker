@@ -1,4 +1,4 @@
-"""Runtime path resolution for both source execution and PyInstaller frozen .exe builds."""
+"""Runtime path resolution for source, portable, and installed Windows builds."""
 
 from __future__ import annotations
 
@@ -28,26 +28,26 @@ def app_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
-def _is_dir_writable(path: Path) -> bool:
-    try:
-        path.mkdir(parents=True, exist_ok=True)
-        probe = path / ".write_probe.tmp"
-        probe.write_text("ok", encoding="utf-8")
-        probe.unlink(missing_ok=True)
-        return True
-    except OSError:
-        return False
-
-
 def user_data_dir() -> Path:
-    """Writable directory for config.json, debug crops, and logs (portable-first)."""
-    candidate = app_dir()
-    if _is_dir_writable(candidate):
-        return candidate
+    """Persistent user data folder for config.json, models/, debug/, and logs.
+
+    - Installed frozen app: %APPDATA%\\TFT-Blacklist-Checker (preserved across updates!)
+    - Source execution or portable build (with portable.flag): project/exe folder
+    """
+    if not is_frozen() or (app_dir() / "portable.flag").exists():
+        return app_dir()
+
     appdata = os.environ.get("APPDATA")
-    fallback = (Path(appdata) if appdata else Path.home()) / "TFT-Blacklist-Checker"
-    fallback.mkdir(parents=True, exist_ok=True)
-    return fallback
+    base = (Path(appdata) if appdata else Path.home()) / "TFT-Blacklist-Checker"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def models_dir() -> Path:
+    """Persistent cache directory for downloaded PP-OCRv5 ONNX models."""
+    target = user_data_dir() / "models"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def default_config_path() -> Path:

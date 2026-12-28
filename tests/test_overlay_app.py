@@ -40,6 +40,7 @@ from paths import default_config_path, icon_path, is_frozen, resource_dir, user_
 from region_selector import normalize_selection_rect
 from tft_api import TftBlacklistClient
 from tray import SystemTrayController
+from updater import _parse_sha256sums, check_for_updates, is_newer_version, parse_semver
 from window_match import ForegroundWindowInfo, matches_game_window
 
 
@@ -320,27 +321,111 @@ class TestOcrClipboardAndOverlay(unittest.TestCase):
         lines = group_boxes_into_lines(boxes)
         self.assertEqual(extract_poe_tags(lines), ["Призрак_Изгнанник#3141"])
 
-    def test_rapidocr_real_poe2_and_cyrillic(self) -> None:
+    def test_onnx_multiscript_latin_cyrillic_chinese_japanese_korean(self) -> None:
         cfg = load_config(PROJECT_ROOT / "config.json")
+        self.assertEqual(cfg["ocr"]["engine"], "onnx")
         backend = create_ocr_backend(cfg["ocr"])
         backend.warmup()
 
-        font_path = Path(r"C:\Windows\Fonts\segoeui.ttf")
-        font = ImageFont.truetype(str(font_path), 16) if font_path.exists() else ImageFont.load_default()
+        font_lat = (
+            ImageFont.truetype(r"C:\Windows\Fonts\segoeui.ttf", 17)
+            if Path(r"C:\Windows\Fonts\segoeui.ttf").exists()
+            else ImageFont.load_default()
+        )
+        font_cjk = next(
+            (
+                ImageFont.truetype(p, 17)
+                for p in (
+                    r"C:\Windows\Fonts\msyh.ttc",
+                    r"C:\Windows\Fonts\simhei.ttf",
+                    r"C:\Windows\Fonts\meiryo.ttc",
+                )
+                if Path(p).exists()
+            ),
+            font_lat,
+        )
+        font_jp = next(
+            (
+                ImageFont.truetype(p, 17)
+                for p in (
+                    r"C:\Windows\Fonts\YuGothM.ttc",
+                    r"C:\Windows\Fonts\meiryo.ttc",
+                    r"C:\Windows\Fonts\msgothic.ttc",
+                )
+                if Path(p).exists()
+            ),
+            font_cjk,
+        )
+        font_kr = next(
+            (
+                ImageFont.truetype(p, 17)
+                for p in (r"C:\Windows\Fonts\malgun.ttf", r"C:\Windows\Fonts\gulim.ttc")
+                if Path(p).exists()
+            ),
+            font_lat,
+        )
 
-        for text, expected in [
-            ("(Zeldriss#1589)", ["Zeldriss#1589"]),
-            ("(Кибер_Волк#0123)", ["Кибер_Волк#0123"]),
-            ("(ЩукаЁжЪыЭюЯ#3141)", ["ЩукаЁжЪыЭюЯ#3141"]),
-            ("Velzarothh", []),
-        ]:
-            img = Image.new("RGB", (340, 88), color=(16, 15, 13))
+        cases = [
+            ("(Zeldriss#1589)", font_lat, ["Zeldriss#1589"]),
+            ("(Кибер_Волк#0123)", font_lat, ["Кибер_Волк#0123"]),
+            ("(ЩукаЁжЪыЭюЯ#3141)", font_lat, ["ЩукаЁжЪыЭюЯ#3141"]),
+            ("(暗影刺客#4821)", font_cjk, ["暗影刺客#4821"]),
+            ("(サムライ#9034)", font_jp, ["サムライ#9034"]),
+            ("(黒騎士#2468)", font_jp, ["黒騎士#2468"]),
+            ("(그림자검사#5512)", font_kr, ["그림자검사#5512"]),
+            ("Velzarothh", font_lat, []),
+        ]
+
+        for text, font, expected in cases:
+            img = Image.new("RGB", (340, 92), color=(18, 17, 15))
             draw = ImageDraw.Draw(img)
-            draw.text((22, 14), "Velzarothh", fill=(225, 195, 145), font=font)
-            draw.text((22, 42), text, fill=(225, 195, 145), font=font)
+            draw.rectangle([8, 8, 332, 84], fill=(24, 22, 19), outline=(92, 76, 52))
+            draw.text((20, 14), "CharacterName", fill=(160, 150, 130), font=font_lat)
+            draw.text((20, 42), text, fill=(232, 204, 154), font=font)
             pre = preprocess_image(img, cfg["preprocessing"])
             res = run_ocr_and_extract(backend, pre, cfg["extraction"], cfg["preprocessing"])
-            self.assertEqual(list(res.tags), expected, msg=f"raw={res.raw_lines!r}")
+            self.assertEqual(list(res.tags), expected, msg=f"Failed on {text!r}; raw={res.raw_lines!r}")
+
+    def test_auto_updater_semver_and_release_parsing(self) -> None:
+        self.assertEqual(parse_semver("v1.2.0"), (1, 2, 0))
+        self.assertTrue(is_newer_version("v1.3.0", "1.2.0"))
+        self.assertFalse(is_newer_version("v1.2.0", "1.2.0"))
+        self.assertFalse(is_newer_version("v1.1.9", "1.2.0"))
+
+        sha_line = "a" * 64 + "  TFT-Blacklist-Checker-Setup-v1.3.0.exe\n"
+        self.assertEqual(
+            _parse_sha256sums(sha_line, "TFT-Blacklist-Checker-Setup-v1.3.0.exe"),
+            "a" * 64,
+        )
+
+        fake_release = _FakeResponse(
+            200,
+            {
+                "tag_name": "v1.3.0",
+                "html_url": "https://github.com/orhancelik1/tft-blacklist-checker/releases/tag/v1.3.0",
+                "body": "Bug fixes",
+                "draft": False,
+                "prerelease": False,
+                "assets": [
+                    {
+                        "name": "TFT-Blacklist-Checker-Setup-v1.3.0.exe",
+                        "browser_download_url": "https://example.invalid/setup.exe",
+                        "size": 34_000_000,
+                    },
+                    {
+                        "name": "SHA256SUMS.txt",
+                        "browser_download_url": "https://example.invalid/SHA256SUMS.txt",
+                        "size": 120,
+                    },
+                ],
+            },
+        )
+        fake_sha_resp = mock.MagicMock(status_code=200, text=sha_line)
+        with mock.patch("updater.requests.get", side_effect=[fake_release, fake_sha_resp]):
+            info = check_for_updates(current_version="1.2.0")
+        self.assertIsNotNone(info)
+        self.assertEqual(info.latest_version, "1.3.0")  # type: ignore[union-attr]
+        self.assertEqual(info.sha256_expected, "a" * 64)  # type: ignore[union-attr]
 
     @unittest.skipUnless(sys.platform == "win32", "Windows clipboard test")
     def test_clipboard_cyrillic_roundtrip(self) -> None:
