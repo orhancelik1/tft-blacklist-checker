@@ -1,0 +1,166 @@
+{
+  "game_match": {
+    "process_names": [
+      "PathOfExile",
+      "PathOfExileSteam",
+      "PathOfExile_x64"
+    ],
+    "window_titles": [
+      "Path of Exile 2"
+    ]
+  },
+  "trigger": {
+    "auto_right_click": true,
+    "delay_ms": 200,
+    "max_click_duration_ms": 350,
+    "max_click_drift_px": 16,
+    "cooldown_ms": 400,
+    "capture_at": "trigger"
+  },
+  "hotkeys": {
+    "manual_scan": "F6",
+    "copy_last": "F9",
+    "toggle_auto": "F7",
+    "clear_cache": "F10",
+    "select_region": "Ctrl+Shift+R",
+    "toggle_debug": "Ctrl+F7"
+  },
+  "capture": {
+    "mode": "fixed",
+    "region_configured": true,
+    "cursor_region": {
+      "width": 560,
+      "height": 260,
+      "offset_x": 0,
+      "offset_y": 0
+    },
+    "fixed_region": {
+      "monitor": 0,
+      "left": 120,
+      "top": 342,
+      "width": 667,
+      "height": 707
+    }
+  },
+  "preprocessing": {
+    "grayscale": true,
+    "scale_factor": 2.0,
+    "autocontrast": true,
+    "autocontrast_cutoff": 1,
+    "contrast_factor": 1.6,
+    "sharpness_factor": 1.2,
+    "invert": false,
+    "binarize": false,
+    "threshold": "otsu",
+    "padding": 20
+  },
+  "ocr": {
+    "engine": "rapidocr",
+    "rapidocr": {
+      "rec_lang": "cyrillic",
+      "ocr_version": "PP-OCRv5",
+      "use_angle_cls": false,
+      "text_score": 0.35
+    },
+    "windows": {
+      "languages": [
+        "ru-RU",
+        "en-US"
+      ]
+    },
+    "easyocr": {
+      "languages": [
+        "en",
+        "ru"
+      ]
+    }
+  },
+  "extraction": {
+    "min_name_length": 2,
+    "max_name_length": 32,
+    "max_tags_per_scan": 0,
+    "ignore_tags": []
+  },
+  "tft_api": {
+    "base_url": "https://api.tftrove.com/blacklist/check",
+    "timeout_seconds": 4.5,
+    "clean_ttl_seconds": 600,
+    "blacklisted_ttl_seconds": 1800
+  },
+  "clipboard": {
+    "copy_discord_cmd": true,
+    "command_template": "!blacklist {tag}"
+  },
+  "overlay": {
+    "enabled": true,
+    "position": "near_scan",
+    "margin_x": 20,
+    "margin_y": 20,
+    "max_toasts": 4,
+    "clean_duration_ms": 3800,
+    "blacklisted_duration_ms": 8500,
+    "error_duration_ms": 4500,
+    "alpha": 0.92,
+    "fade_ms": 420,
+    "show_checking_toast": true
+  },
+  "audio": {
+    "enabled": true,
+    "only_on_blacklisted": true,
+    "cues": {
+      "blacklisted": [
+        [
+          980,
+          110
+        ],
+        [
+          740,
+          110
+        ],
+        [
+          980,
+          160
+        ]
+      ],
+      "clean": [
+        [
+          1046,
+          55
+        ]
+      ],
+      "error": [
+        [
+          310,
+          130
+        ]
+      ],
+      "copied": [
+        [
+          1180,
+          50
+        ]
+      ],
+      "toggle_on": [
+        [
+          1320,
+          45
+        ]
+      ],
+      "toggle_off": [
+        [
+          480,
+          45
+        ]
+      ]
+    }
+  },
+  "debug": {
+    "save_images": false,
+    "dir": "debug",
+    "keep_history": false
+  },
+  "launcher": {
+    "close_to_tray": true,
+    "start_minimized": false
+  }
+}
