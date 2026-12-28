@@ -30,8 +30,8 @@ if __name__ == "__main__":
             root = tk.Tk()
             root.withdraw()
             messagebox.showerror(
-                "PoE2 TFT Overlay - Launch Error",
-                f"Failed to start PoE2 TFT Overlay.\nSee log: {log_path}",
+                "TFT Blacklist Checker - Launch Error",
+                f"Failed to start TFT Blacklist Checker.\nSee log: {log_path}",
             )
             root.destroy()
         except Exception:

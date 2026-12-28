@@ -46,7 +46,7 @@ class LauncherApp:
         self._quitting = False
 
         self.root = tk.Tk()
-        self.root.title("PoE2 TFT Overlay")
+        self.root.title("TFT Blacklist Checker")
         self.root.geometry("620x720")
         self.root.minsize(560, 640)
         self.root.configure(bg="#11100E")
@@ -159,7 +159,7 @@ class LauncherApp:
 
         tk.Label(
             title_col,
-            text="POE2 TFT OVERLAY",
+            text="TFT BLACKLIST CHECKER",
             bg=bg,
             fg=gold,
             font=("Segoe UI", 15, "bold"),

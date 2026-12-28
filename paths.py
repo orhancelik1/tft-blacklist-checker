@@ -45,7 +45,7 @@ def user_data_dir() -> Path:
     if _is_dir_writable(candidate):
         return candidate
     appdata = os.environ.get("APPDATA")
-    fallback = (Path(appdata) if appdata else Path.home()) / "PoE2-TFT-Overlay"
+    fallback = (Path(appdata) if appdata else Path.home()) / "TFT-Blacklist-Checker"
     fallback.mkdir(parents=True, exist_ok=True)
     return fallback
 
@@ -71,7 +71,7 @@ def icon_path() -> Path:
     return app_dir() / "assets" / "app_icon.ico"
 
 
-def set_windows_app_id(app_id: str = "PoE2TftOverlay.DesktopApp.1") -> None:
+def set_windows_app_id(app_id: str = "TftBlacklistChecker.DesktopApp.1") -> None:
     """Set explicit Windows AppUserModelID so Taskbar uses the custom app icon."""
     if sys.platform != "win32":
         return

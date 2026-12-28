@@ -1,14 +1,14 @@
-# PoE2 TFT Overlay
+# TFT Blacklist Checker
 
-[![Build & Release](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](#installation)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](#installation)
 [![License: MIT](https://img.shields.io/badge/license-MIT-C8A86B)](LICENSE)
 
-A lightweight, strictly passive Windows desktop app and **click-through** in-game overlay that checks Path of Exile 2 players against **The Forbidden Trove (TFT) Public Blacklist API** in real time — supporting **both Latin and Cyrillic** account tags on CPU (no CUDA required).
+A lightweight, strictly passive Windows desktop app and **click-through** in-game overlay for **Path of Exile 2** that checks players against **The Forbidden Trove (TFT) Public Blacklist API** in real time — supporting **both Latin and Cyrillic** account tags on CPU (no CUDA required).
 
 ---
 
 ## Features
-- **Standalone Windows Desktop App (`PoE2-TFT-Overlay.exe`):** Ships with offline PP-OCRv5 ONNX models bundled — zero Python setup required for end users.
+- **Standalone Windows Desktop App (`TFT-Blacklist-Checker.exe`):** Ships with offline PP-OCRv5 ONNX models bundled — zero Python setup required for end users.
 - **Visual Drag-to-Select OCR Region:** Click **"Select Capture Region (Drag)"** (or press `Ctrl+Shift+R`) to draw a capture box over your PoE 2 UI, preview it anytime with a 2-second gold frame, or switch to **Around Cursor** mode in one click.
 - **Auto-Check on Right-Click (PoE 2 Focused Only):** Passively listens for short right-clicks only while PoE 2 is focused (`200ms` render delay, filters out combat skill holds `>350ms` and drags `>16px`, completely silent when no `#1234` tag is present).
 - **Near-Scan Click-Through Toasts:** Sleek, non-focus-stealing, click-through (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`) fade-out popups placed right beside the scanned area — ideal for ultrawide monitors and windowed/borderless PoE 2.
@@ -29,16 +29,16 @@ A lightweight, strictly passive Windows desktop app and **click-through** in-gam
 ## Installation
 
 ### Option 1: Standalone Release (Recommended)
-1. Download `PoE2-TFT-Overlay-vX.Y.Z-win64.zip` from **GitHub Releases**.
-2. Extract the folder anywhere (e.g., `C:\Tools\PoE2-TFT-Overlay`).
-3. Run **`PoE2-TFT-Overlay.exe`** (no Python installation required).
-   - *Tip:* If Path of Exile 2 runs **as Administrator**, right-click `PoE2-TFT-Overlay.exe` → **Run as administrator** so Windows UIPI allows global hotkeys/clicks while the game is focused.
+1. Download `TFT-Blacklist-Checker-vX.Y.Z-win64.zip` from **[GitHub Releases](https://github.com/orhancelik1/tft-blacklist-checker/releases)**.
+2. Extract the folder anywhere (e.g., `C:\Tools\TFT-Blacklist-Checker`).
+3. Run **`TFT-Blacklist-Checker.exe`** (no Python installation required).
+   - *Tip:* If Path of Exile 2 runs **as Administrator**, right-click `TFT-Blacklist-Checker.exe` → **Run as administrator** so Windows UIPI allows global hotkeys/clicks while the game is focused.
 4. Run Path of Exile 2 in **Windowed** or **Windowed Fullscreen (Borderless)** mode.
 
 ### Option 2: Run from Source (Python 3.10+)
 ```powershell
-git clone https://github.com/orhancelik1/poe2-tft-overlay.git
-cd poe2-tft-overlay
+git clone https://github.com/orhancelik1/tft-blacklist-checker.git
+cd tft-blacklist-checker
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 .\.venv\Scripts\python main.py
@@ -47,9 +47,9 @@ python -m venv .venv
 ### Build Your Own Standalone `.exe`
 ```powershell
 .\.venv\Scripts\pip install pyinstaller
-.\build_exe.ps1 -Version 1.0.0
+.\build_exe.ps1 -Version 1.1.0
 ```
-Output is written to `dist\PoE2-TFT-Overlay\PoE2-TFT-Overlay.exe` and `dist\PoE2-TFT-Overlay-v1.0.0-win64.zip`.
+Output is written to `dist\TFT-Blacklist-Checker\TFT-Blacklist-Checker.exe` and `dist\TFT-Blacklist-Checker-v1.1.0-win64.zip`.
 Run `powershell -ExecutionPolicy Bypass -File create_desktop_shortcut.ps1` to create a Desktop shortcut pointing directly to the built `.exe`.
 
 ---
@@ -76,7 +76,7 @@ Run `powershell -ExecutionPolicy Bypass -File create_desktop_shortcut.ps1` to cr
 
 ### CLI Utilities
 ```powershell
-PoE2-TFT-Overlay.exe --minimized
+TFT-Blacklist-Checker.exe --minimized
 python main.py --check "Zeldriss#1589"
 python main.py --test-toast
 python main.py --no-gui

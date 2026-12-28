@@ -1,4 +1,4 @@
-"""Entry point for poe2-tft-overlay (Desktop Launcher GUI + headless CLI mode)."""
+"""Entry point for TFT Blacklist Checker (Desktop Launcher GUI + headless CLI mode)."""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ from window_match import is_running_as_admin
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="poe2-tft-overlay",
-        description="Real-time passive PoE 2 TFT Public Blacklist overlay and Desktop Launcher.",
+        prog="tft-blacklist-checker",
+        description="Real-time passive TFT Blacklist Checker overlay and desktop app for Path of Exile 2.",
     )
     parser.add_argument(
         "--config",
@@ -144,7 +144,7 @@ def run_headless_mode(cfg: dict[str, Any], config_path: Path, dpi_mode: str) -> 
         "[bold cyan]Admin[/bold cyan]",
         "Yes" if is_running_as_admin() else "No (run elevated if PoE 2 runs as Admin)",
     )
-    console.print(Panel(table, title="[bold gold1]poe2-tft-overlay (Headless)[/bold gold1]", border_style="gold3"))
+    console.print(Panel(table, title="[bold gold1]TFT Blacklist Checker (Headless)[/bold gold1]", border_style="gold3"))
 
     def _stop(_sig: int = 0, _frame: Any = None) -> None:
         toasts.close()
@@ -201,7 +201,7 @@ if __name__ == "__main__":
                 err_root = tk.Tk()
                 err_root.withdraw()
                 messagebox.showerror(
-                    "PoE2 TFT Overlay - Launch Error",
+                    "TFT Blacklist Checker - Launch Error",
                     f"An unexpected error occurred.\nSee log: {log_path}",
                 )
                 err_root.destroy()

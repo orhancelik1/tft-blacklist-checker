@@ -1,4 +1,4 @@
-"""Comprehensive unit and integration tests for poe2-tft-overlay."""
+"""Comprehensive unit and integration tests for TFT Blacklist Checker."""
 
 from __future__ import annotations
 

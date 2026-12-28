@@ -52,7 +52,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Build standalone PoE2-TFT-Overlay.exe & ZIP
+      - name: Build standalone TFT-Blacklist-Checker.exe & ZIP
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -62,12 +62,12 @@ jobs:
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoE2-TFT-Overlay-win64
-          path: dist/PoE2-TFT-Overlay-*-win64.zip
+          name: TFT-Blacklist-Checker-win64
+          path: dist/TFT-Blacklist-Checker-*-win64.zip
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: dist/PoE2-TFT-Overlay-*-win64.zip
+          files: dist/TFT-Blacklist-Checker-*-win64.zip

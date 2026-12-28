@@ -1,7 +1,7 @@
-# Builds standalone Windows desktop app (dist\PoE2-TFT-Overlay\PoE2-TFT-Overlay.exe)
-# and portable release archive (dist\PoE2-TFT-Overlay-win64.zip).
+# Builds standalone Windows desktop app (dist\TFT-Blacklist-Checker\TFT-Blacklist-Checker.exe)
+# and portable release archive (dist\TFT-Blacklist-Checker-vX.Y.Z-win64.zip).
 param(
-    [string]$Version = "1.0.0"
+    [string]$Version = "1.1.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,11 +17,11 @@ Write-Host "[1/4] Ensuring RapidOCR PP-OCRv5 ONNX models are cached locally..." 
 & $py -c "from config import load_config; from ocr import create_ocr_backend; b = create_ocr_backend(load_config('config.json')['ocr']); b.warmup(); print('OCR models ready:', b.name)"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "[2/4] Building standalone PoE2-TFT-Overlay.exe with PyInstaller..." -ForegroundColor Cyan
-& $py -m PyInstaller --clean --noconfirm "PoE2-TFT-Overlay.spec"
+Write-Host "[2/4] Building standalone TFT-Blacklist-Checker.exe with PyInstaller..." -ForegroundColor Cyan
+& $py -m PyInstaller --clean --noconfirm "TFT-Blacklist-Checker.spec"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$distApp = Join-Path $projDir "dist\PoE2-TFT-Overlay"
+$distApp = Join-Path $projDir "dist\TFT-Blacklist-Checker"
 Copy-Item (Join-Path $projDir "config.json") -Destination (Join-Path $distApp "config.json") -Force
 Copy-Item (Join-Path $projDir "README.md") -Destination (Join-Path $distApp "README.md") -Force
 if (Test-Path (Join-Path $projDir "LICENSE")) {
@@ -29,11 +29,11 @@ if (Test-Path (Join-Path $projDir "LICENSE")) {
 }
 
 Write-Host "[3/4] Packaging portable release zip..." -ForegroundColor Cyan
-$zipName = "PoE2-TFT-Overlay-v$Version-win64.zip"
+$zipName = "TFT-Blacklist-Checker-v$Version-win64.zip"
 $zipPath = Join-Path $projDir "dist\$zipName"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path $distApp -DestinationPath $zipPath -CompressionLevel Optimal
 
 Write-Host "[4/4] Done!" -ForegroundColor Green
-Write-Host "  Executable : $distApp\PoE2-TFT-Overlay.exe"
+Write-Host "  Executable : $distApp\TFT-Blacklist-Checker.exe"
 Write-Host "  Release ZIP: $zipPath"

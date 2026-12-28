@@ -1,4 +1,4 @@
-"""Configuration defaults, validation, and atomic JSON persistence for poe2-tft-overlay."""
+"""Configuration defaults, validation, and atomic JSON persistence for TFT Blacklist Checker."""
 
 from __future__ import annotations
 

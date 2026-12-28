@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for standalone Windows desktop app PoE2-TFT-Overlay.exe."""
+"""PyInstaller spec for standalone Windows desktop app TFT-Blacklist-Checker.exe."""
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
@@ -57,7 +57,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="PoE2-TFT-Overlay",
+    name="TFT-Blacklist-Checker",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -79,5 +79,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="PoE2-TFT-Overlay",
+    name="TFT-Blacklist-Checker",
 )

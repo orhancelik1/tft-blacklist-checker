@@ -65,7 +65,7 @@ class TftBlacklistClient:
         self._session = session if session is not None else requests.Session()
         self._session.headers.update(
             {
-                "User-Agent": "poe2-tft-overlay/1.0",
+                "User-Agent": "tft-blacklist-checker/1.1",
                 "Accept": "application/json",
             }
         )
