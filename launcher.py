@@ -1,8 +1,10 @@
-"""PoE 2 dark-gold Desktop Launcher GUI hosting the region selector and click-through toasts."""
+"""PoE 2 dark-gold Desktop Launcher GUI with dark Windows title bar, region picker, and auto-updater."""
 
 from __future__ import annotations
 
+import ctypes
 import queue
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
@@ -26,6 +28,53 @@ _POS_OPTIONS: list[tuple[str, str]] = [
     ("Bottom Left", "bottom-left"),
 ]
 
+_PLACEHOLDER_TEXT = "Enter AccountName#1234 and press Enter..."
+
+
+def _enable_dark_title_bar(root: tk.Tk) -> None:
+    """Apply Windows 10/11 immersive dark title bar via DwmSetWindowAttribute."""
+    if sys.platform != "win32":
+        return
+    try:
+        root.update_idletasks()
+        user32 = ctypes.windll.user32
+        dwmapi = ctypes.windll.dwmapi
+        user32.GetParent.argtypes = [ctypes.c_void_p]
+        user32.GetParent.restype = ctypes.c_void_p
+        dwmapi.DwmSetWindowAttribute.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint,
+            ctypes.c_void_p,
+            ctypes.c_uint,
+        ]
+        dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+
+        hwnd = user32.GetParent(root.winfo_id())
+        if not hwnd:
+            hwnd = root.winfo_id()
+        dark_val = ctypes.c_int(1)
+        # Try Windows 11 / 10 20H1+ attribute 20, then legacy attribute 19
+        for attr in (20, 19):
+            hr = dwmapi.DwmSetWindowAttribute(
+                hwnd, attr, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
+            )
+            if hr == 0:
+                break
+    except Exception:
+        pass
+
+
+def _attach_hover(widget: tk.Widget, normal_bg: str, hover_bg: str) -> None:
+    def _on_enter(_e: tk.Event) -> None:
+        if str(widget.cget("state")) != "disabled":
+            widget.configure(bg=hover_bg)
+
+    def _on_leave(_e: tk.Event) -> None:
+        widget.configure(bg=normal_bg)
+
+    widget.bind("<Enter>", _on_enter, add="+")
+    widget.bind("<Leave>", _on_leave, add="+")
+
 
 class LauncherApp:
     """Single-Tk desktop launcher window with visual region picker, live settings, and history."""
@@ -47,12 +96,13 @@ class LauncherApp:
         self._tray_hint_shown = False
         self._quitting = False
         self._pending_update: UpdateInfo | None = None
+        self._placeholder_active = True
 
         self.root = tk.Tk()
         self.root.title(f"TFT Blacklist Checker v{__version__}")
-        self.root.geometry("620x720")
-        self.root.minsize(560, 640)
-        self.root.configure(bg="#11100E")
+        self.root.geometry("640x760")
+        self.root.minsize(590, 680)
+        self.root.configure(bg="#0E0D0B")
 
         ico = icon_path()
         if ico.exists():
@@ -88,6 +138,7 @@ class LauncherApp:
         self._build_styles()
         self._build_ui()
         self._refresh_region_summary()
+        _enable_dark_title_bar(self.root)
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_window_close)
         if start_minimized and self.tray is not None:
@@ -105,65 +156,163 @@ class LauncherApp:
         except tk.TclError:
             pass
 
-        bg = "#11100E"
-        card = "#1A1815"
         fg = "#F3E9D2"
-        gold = "#C8A86B"
+        gold = "#D4B475"
+        input_bg = "#211E19"
+        input_hover = "#2A251F"
 
-        style.configure("Dark.TFrame", background=bg)
-        style.configure("Card.TFrame", background=card)
+        # Style dropdown popup listbox for dark Combobox
+        self.root.option_add("*TCombobox*Listbox.background", "#1C1915")
+        self.root.option_add("*TCombobox*Listbox.foreground", fg)
+        self.root.option_add("*TCombobox*Listbox.selectBackground", "#3A3022")
+        self.root.option_add("*TCombobox*Listbox.selectForeground", "#FFFFFF")
+        self.root.option_add("*TCombobox*Listbox.font", ("Segoe UI", 9))
+
         style.configure(
-            "Treeview",
-            background="#151310",
+            "Dark.TCombobox",
+            fieldbackground=input_bg,
+            background=input_bg,
             foreground=fg,
-            fieldbackground="#151310",
-            bordercolor="#2C2721",
-            rowheight=26,
+            arrowcolor=gold,
+            bordercolor="#453B2D",
+            darkcolor="#2B251D",
+            lightcolor="#2B251D",
+            insertcolor=gold,
+            padding=(8, 4),
+        )
+        style.map(
+            "Dark.TCombobox",
+            fieldbackground=[("readonly", input_bg), ("active", input_hover), ("focus", input_bg)],
+            background=[("readonly", input_bg), ("active", input_hover)],
+            foreground=[("readonly", fg), ("focus", fg), ("disabled", "#777067")],
+            selectbackground=[("readonly", input_bg), ("focus", input_bg)],
+            selectforeground=[("readonly", fg), ("focus", fg)],
+            bordercolor=[("focus", gold), ("hover", "#6B5A42")],
+            arrowcolor=[("active", "#F5D99B")],
+        )
+
+        # Flat borderless dark Treeview
+        style.layout("Dark.Treeview", [("Dark.Treeview.treearea", {"sticky": "nswe"})])
+        style.configure(
+            "Dark.Treeview",
+            background="#13110E",
+            foreground=fg,
+            fieldbackground="#13110E",
+            borderwidth=0,
+            relief="flat",
+            rowheight=28,
             font=("Segoe UI", 9),
         )
         style.configure(
-            "Treeview.Heading",
-            background="#211D18",
+            "Dark.Treeview.Heading",
+            background="#1E1B16",
             foreground=gold,
             relief="flat",
-            font=("Segoe UI", 9, "bold"),
+            borderwidth=0,
+            padding=(6, 5),
+            font=("Segoe UI", 8, "bold"),
         )
         style.map(
-            "Treeview",
-            background=[("selected", "#332B20")],
+            "Dark.Treeview.Heading",
+            background=[("active", "#28231D")],
+        )
+        style.map(
+            "Dark.Treeview",
+            background=[("selected", "#352C20")],
             foreground=[("selected", "#FFFFFF")],
         )
+
+        # Dark minimal vertical scrollbar
         style.configure(
-            "Dark.TCombobox",
-            fieldbackground="#23201B",
-            background="#23201B",
-            foreground=fg,
-            arrowcolor=gold,
-            bordercolor="#4A3F31",
+            "Dark.Vertical.TScrollbar",
+            background="#2F2A23",
+            troughcolor="#13110E",
+            bordercolor="#13110E",
+            darkcolor="#2F2A23",
+            lightcolor="#2F2A23",
+            arrowcolor="#A69B8A",
+            relief="flat",
+            gripcount=0,
         )
+        style.map(
+            "Dark.Vertical.TScrollbar",
+            background=[("active", "#4A4033"), ("pressed", "#6B5A42")],
+            arrowcolor=[("active", gold)],
+        )
+
         style.configure(
             "Gold.Horizontal.TProgressbar",
-            troughcolor="#26221D",
+            troughcolor="#221E19",
             background="#C8A86B",
-            bordercolor="#383026",
-            lightcolor="#D4B475",
+            bordercolor="#2F2921",
+            lightcolor="#D9B97A",
             darkcolor="#A67C37",
+            thickness=6,
         )
 
     def _build_ui(self) -> None:
-        bg = "#11100E"
-        card = "#1A1815"
-        border = "#383026"
+        bg = "#0E0D0B"
+        card = "#171512"
+        border = "#2E2820"
         fg = "#F3E9D2"
-        muted = "#A69B8A"
+        muted = "#9E9484"
         gold = "#D4B475"
 
         container = tk.Frame(self.root, bg=bg, padx=16, pady=14)
         container.pack(fill=tk.BOTH, expand=True)
 
+        # --- Pin Footer FIRST at bottom so it can NEVER be clipped ---
+        footer_bar = tk.Frame(container, bg=bg)
+        footer_bar.pack(side=tk.BOTTOM, fill=tk.X, pady=(10, 0))
+
+        self._footer_var = tk.StringVar(value=f"DPI: {self.dpi_mode}  •  Ready")
+        tk.Label(
+            footer_bar,
+            textvariable=self._footer_var,
+            bg=bg,
+            fg=muted,
+            font=("Segoe UI", 8),
+            anchor="w",
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        quit_btn = tk.Button(
+            footer_bar,
+            text="Quit",
+            command=self.quit_app,
+            bg="#3B1C1C",
+            fg="#FECACA",
+            activebackground="#552525",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            font=("Segoe UI", 8, "bold"),
+        )
+        quit_btn.pack(side=tk.RIGHT)
+        _attach_hover(quit_btn, "#3B1C1C", "#522323")
+
+        upd_chk_btn = tk.Button(
+            footer_bar,
+            text="Check Updates",
+            command=self._manual_check_updates,
+            bg="#231F1A",
+            fg=fg,
+            activebackground="#322C24",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            padx=10,
+            pady=4,
+            cursor="hand2",
+            font=("Segoe UI", 8),
+        )
+        upd_chk_btn.pack(side=tk.RIGHT, padx=(0, 6))
+        _attach_hover(upd_chk_btn, "#231F1A", "#322C24")
+
         # --- Header ---
         header = tk.Frame(container, bg=bg)
-        header.pack(fill=tk.X, pady=(0, 12))
+        header.pack(fill=tk.X, pady=(0, 10))
+        self._header_widget = header
 
         title_col = tk.Frame(header, bg=bg)
         title_col.pack(side=tk.LEFT, fill=tk.X, expand=True)
@@ -176,29 +325,37 @@ class LauncherApp:
             text="TFT BLACKLIST CHECKER",
             bg=bg,
             fg=gold,
-            font=("Segoe UI", 15, "bold"),
+            font=("Segoe UI", 14, "bold"),
             anchor="w",
         ).pack(side=tk.LEFT)
 
         tk.Label(
             title_line,
             text=f"v{__version__}",
-            bg=bg,
-            fg=muted,
-            font=("Segoe UI", 9),
-            anchor="sw",
-        ).pack(side=tk.LEFT, padx=(8, 0), pady=(5, 0))
+            bg="#221E18",
+            fg="#C8B79B",
+            font=("Segoe UI", 8, "bold"),
+            padx=6,
+            pady=1,
+        ).pack(side=tk.LEFT, padx=(8, 0), pady=(2, 0))
+
+        status_line = tk.Frame(title_col, bg=bg)
+        status_line.pack(fill=tk.X, pady=(2, 0))
+
+        self._status_dot = tk.Canvas(status_line, width=8, height=8, bg=bg, highlightthickness=0)
+        self._status_dot_id = self._status_dot.create_oval(0, 0, 8, 8, fill="#F59E0B", outline="")
+        self._status_dot.pack(side=tk.LEFT, padx=(0, 6), pady=(2, 0))
 
         self._ocr_status_var = tk.StringVar(value="Loading local CPU OCR model...")
         self._ocr_status_lbl = tk.Label(
-            title_col,
+            status_line,
             textvariable=self._ocr_status_var,
             bg=bg,
             fg="#F59E0B",
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 8),
             anchor="w",
         )
-        self._ocr_status_lbl.pack(fill=tk.X)
+        self._ocr_status_lbl.pack(side=tk.LEFT, fill=tk.X)
 
         self._ocr_progress = ttk.Progressbar(
             title_col,
@@ -208,15 +365,15 @@ class LauncherApp:
         )
 
         btn_col = tk.Frame(header, bg=bg)
-        btn_col.pack(side=tk.RIGHT)
+        btn_col.pack(side=tk.RIGHT, anchor="n", pady=(2, 0))
 
         self._pause_btn = tk.Button(
             btn_col,
-            text="ACTIVE (Pause)",
+            text="● ACTIVE",
             command=self._toggle_pause,
-            bg="#1E462E",
-            fg="#D1FAE5",
-            activebackground="#275C3C",
+            bg="#19422A",
+            fg="#BBF7D0",
+            activebackground="#225938",
             activeforeground="#FFFFFF",
             relief="flat",
             padx=12,
@@ -226,33 +383,40 @@ class LauncherApp:
         )
         self._pause_btn.pack(side=tk.LEFT, padx=(0, 6))
 
-        tk.Button(
+        test_btn = tk.Button(
             btn_col,
             text="Test Toast",
             command=self.service.send_test_toasts,
-            bg="#2A251F",
+            bg="#24201A",
             fg=fg,
-            activebackground="#3A332A",
+            activebackground="#342E25",
             activeforeground="#FFFFFF",
             relief="flat",
-            padx=10,
+            padx=11,
             pady=6,
             cursor="hand2",
             font=("Segoe UI", 9),
-        ).pack(side=tk.LEFT)
+        )
+        test_btn.pack(side=tk.LEFT)
+        _attach_hover(test_btn, "#24201A", "#342E25")
 
         # --- Auto-Update Banner (hidden until a newer GitHub release is found) ---
         self._update_banner = tk.Frame(
-            container, bg="#172A1E", highlightbackground="#2E7D4A", highlightthickness=1, padx=10, pady=7
+            container,
+            bg="#15281C",
+            highlightbackground="#2E7D4A",
+            highlightthickness=1,
+            padx=10,
+            pady=7,
         )
-        upd_top = tk.Frame(self._update_banner, bg="#172A1E")
+        upd_top = tk.Frame(self._update_banner, bg="#15281C")
         upd_top.pack(fill=tk.X)
 
         self._update_var = tk.StringVar(value="")
         tk.Label(
             upd_top,
             textvariable=self._update_var,
-            bg="#172A1E",
+            bg="#15281C",
             fg="#D1FAE5",
             font=("Segoe UI", 9, "bold"),
             anchor="w",
@@ -280,27 +444,42 @@ class LauncherApp:
             maximum=100,
             style="Gold.Horizontal.TProgressbar",
         )
-        self._header_widget = header
 
+        # Subtle dismissible Admin tip when running standard
         if not is_running_as_admin():
             adm = tk.Frame(
-                container, bg="#261E14", highlightbackground="#6B532C", highlightthickness=1
+                container, bg="#1F1911", highlightbackground="#524124", highlightthickness=1
             )
             adm.pack(fill=tk.X, pady=(0, 10))
             tk.Label(
                 adm,
-                text="Note: If PoE 2 runs as Administrator, run this launcher as Administrator as well.",
-                bg="#261E14",
-                fg="#E6C88A",
+                text="Tip: If PoE 2 runs as Administrator, run TFT Blacklist Checker as Administrator too.",
+                bg="#1F1911",
+                fg="#D9BE82",
                 font=("Segoe UI", 8),
                 padx=10,
                 pady=4,
                 anchor="w",
-            ).pack(fill=tk.X)
+            ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+            close_adm = tk.Button(
+                adm,
+                text="✕",
+                command=adm.pack_forget,
+                bg="#1F1911",
+                fg="#9E8B63",
+                activebackground="#2E2518",
+                activeforeground="#F3E9D2",
+                relief="flat",
+                padx=6,
+                pady=2,
+                cursor="hand2",
+                font=("Segoe UI", 8),
+            )
+            close_adm.pack(side=tk.RIGHT)
 
         # --- Region Selection Card ---
         reg_card = tk.Frame(
-            container, bg=card, highlightbackground=border, highlightthickness=1, padx=12, pady=10
+            container, bg=card, highlightbackground=border, highlightthickness=1, padx=14, pady=11
         )
         reg_card.pack(fill=tk.X, pady=(0, 10))
 
@@ -333,40 +512,44 @@ class LauncherApp:
                 activeforeground=gold,
                 font=("Segoe UI", 9),
                 cursor="hand2",
-            ).pack(side=tk.LEFT, padx=(8, 0))
+            ).pack(side=tk.LEFT, padx=(10, 0))
 
         reg_btns = tk.Frame(reg_card, bg=card)
-        reg_btns.pack(fill=tk.X, pady=(0, 6))
+        reg_btns.pack(fill=tk.X, pady=(0, 7))
 
-        tk.Button(
+        sel_btn = tk.Button(
             reg_btns,
             text="Select Capture Region (Drag)",
             command=self.open_region_selector,
-            bg="#A67C37",
+            bg="#B5893E",
             fg="#11100E",
-            activebackground="#C89B4D",
+            activebackground="#CFA253",
             activeforeground="#11100E",
             relief="flat",
             padx=14,
             pady=7,
             cursor="hand2",
             font=("Segoe UI", 9, "bold"),
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+        )
+        sel_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+        _attach_hover(sel_btn, "#B5893E", "#CA9C4D")
 
-        tk.Button(
+        show_btn = tk.Button(
             reg_btns,
             text="Show Region (2s)",
             command=self._preview_current_region,
-            bg="#2A251F",
+            bg="#26221C",
             fg=fg,
-            activebackground="#3A332A",
+            activebackground="#363027",
             activeforeground="#FFFFFF",
             relief="flat",
             padx=12,
             pady=7,
             cursor="hand2",
             font=("Segoe UI", 9),
-        ).pack(side=tk.LEFT)
+        )
+        show_btn.pack(side=tk.LEFT)
+        _attach_hover(show_btn, "#26221C", "#363027")
 
         self._region_info_var = tk.StringVar(value="")
         tk.Label(
@@ -388,11 +571,10 @@ class LauncherApp:
             font=("Segoe UI", 8, "bold"),
             anchor="w",
         )
-        self._preview_ocr_lbl.pack(fill=tk.X)
 
         # --- Quick Settings Card ---
         cfg_card = tk.Frame(
-            container, bg=card, highlightbackground=border, highlightthickness=1, padx=12, pady=10
+            container, bg=card, highlightbackground=border, highlightthickness=1, padx=14, pady=11
         )
         cfg_card.pack(fill=tk.X, pady=(0, 10))
 
@@ -407,6 +589,8 @@ class LauncherApp:
 
         checks_grid = tk.Frame(cfg_card, bg=card)
         checks_grid.pack(fill=tk.X)
+        checks_grid.columnconfigure(0, weight=1)
+        checks_grid.columnconfigure(1, weight=1)
 
         self._auto_rc_var = tk.BooleanVar(
             value=bool(self.cfg["trigger"].get("auto_right_click", True))
@@ -423,7 +607,7 @@ class LauncherApp:
         cb_opts = {
             "bg": card,
             "fg": fg,
-            "selectcolor": "#2A241C",
+            "selectcolor": "#26211A",
             "activebackground": card,
             "activeforeground": gold,
             "font": ("Segoe UI", 9),
@@ -436,7 +620,7 @@ class LauncherApp:
             variable=self._auto_rc_var,
             command=lambda: self.service.set_auto_right_click(self._auto_rc_var.get()),
             **cb_opts,
-        ).grid(row=0, column=0, sticky="w", padx=(0, 14), pady=2)
+        ).grid(row=0, column=0, sticky="w", padx=(0, 12), pady=2)
 
         tk.Checkbutton(
             checks_grid,
@@ -455,7 +639,7 @@ class LauncherApp:
                 bool(self.cfg["audio"].get("only_on_blacklisted", True)),
             ),
             **cb_opts,
-        ).grid(row=1, column=0, sticky="w", padx=(0, 14), pady=2)
+        ).grid(row=1, column=0, sticky="w", padx=(0, 12), pady=2)
 
         tk.Checkbutton(
             checks_grid,
@@ -474,7 +658,7 @@ class LauncherApp:
         ).grid(row=2, column=0, columnspan=2, sticky="w", pady=2)
 
         pos_row = tk.Frame(cfg_card, bg=card)
-        pos_row.pack(fill=tk.X, pady=(8, 4))
+        pos_row.pack(fill=tk.X, pady=(8, 6))
 
         tk.Label(
             pos_row,
@@ -494,176 +678,184 @@ class LauncherApp:
             state="readonly",
             width=22,
             style="Dark.TCombobox",
+            font=("Segoe UI", 9),
         )
         pos_combo.pack(side=tk.LEFT)
         pos_combo.bind("<<ComboboxSelected>>", self._on_pos_change)
 
+        # Hotkey badges row
         hk = self.cfg["hotkeys"]
-        tk.Label(
-            cfg_card,
-            text=(
-                f"Hotkeys:  {hk['manual_scan']} Scan  •  {hk['copy_last']} Copy Last  •  "
-                f"{hk['toggle_auto']} Toggle Auto  •  {hk['clear_cache']} Clear Cache  •  "
-                f"{hk.get('select_region', 'Ctrl+Shift+R')} Select Region"
-            ),
-            bg=card,
-            fg=muted,
-            font=("Segoe UI", 8),
-            anchor="w",
-        ).pack(fill=tk.X, pady=(6, 0))
+        hk_row = tk.Frame(cfg_card, bg=card)
+        hk_row.pack(fill=tk.X, pady=(2, 0))
+        for key_txt, desc in (
+            (hk["manual_scan"], "Scan"),
+            (hk["copy_last"], "Copy"),
+            (hk["toggle_auto"], "Auto"),
+            (hk["clear_cache"], "Cache"),
+            (hk.get("select_region", "Ctrl+Shift+R"), "Region"),
+        ):
+            chip = tk.Frame(hk_row, bg="#242019", highlightbackground="#3B3328", highlightthickness=1)
+            chip.pack(side=tk.LEFT, padx=(0, 6))
+            tk.Label(
+                chip, text=key_txt, bg="#242019", fg=gold, font=("Segoe UI", 7, "bold"), padx=4, pady=1
+            ).pack(side=tk.LEFT)
+            tk.Label(
+                chip, text=desc, bg="#1B1814", fg=muted, font=("Segoe UI", 7), padx=4, pady=1
+            ).pack(side=tk.LEFT)
 
         # --- Manual Lookup Bar ---
         manual_card = tk.Frame(
-            container, bg=card, highlightbackground=border, highlightthickness=1, padx=12, pady=8
+            container, bg=card, highlightbackground=border, highlightthickness=1, padx=14, pady=9
         )
         manual_card.pack(fill=tk.X, pady=(0, 10))
 
         tk.Label(
             manual_card,
-            text="MANUAL TFT CHECK:",
+            text="MANUAL CHECK:",
             bg=card,
             fg=gold,
             font=("Segoe UI", 8, "bold"),
-        ).pack(side=tk.LEFT, padx=(0, 8))
+        ).pack(side=tk.LEFT, padx=(0, 10))
 
-        self._manual_entry_var = tk.StringVar()
-        entry = tk.Entry(
-            manual_card,
+        entry_wrap = tk.Frame(
+            manual_card, bg="#211E19", highlightbackground="#3D3428", highlightthickness=1
+        )
+        entry_wrap.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+
+        self._manual_entry_var = tk.StringVar(value=_PLACEHOLDER_TEXT)
+        self._manual_entry = tk.Entry(
+            entry_wrap,
             textvariable=self._manual_entry_var,
-            bg="#23201B",
-            fg=fg,
+            bg="#211E19",
+            fg="#7A7164",
             insertbackground=gold,
             relief="flat",
+            bd=0,
             font=("Segoe UI", 9),
         )
-        entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=4, padx=(0, 8))
-        entry.bind("<Return>", lambda _e: self._run_manual_query())
+        self._manual_entry.pack(fill=tk.X, padx=8, pady=5)
+        self._manual_entry.bind("<FocusIn>", lambda _e: self._on_entry_focus_in(entry_wrap))
+        self._manual_entry.bind("<FocusOut>", lambda _e: self._on_entry_focus_out(entry_wrap))
+        self._manual_entry.bind("<Return>", lambda _e: self._run_manual_query())
 
-        tk.Button(
+        check_btn = tk.Button(
             manual_card,
             text="Check",
             command=self._run_manual_query,
-            bg="#2E5A3E",
+            bg="#235738",
             fg="#ECFDF5",
-            activebackground="#3A724F",
+            activebackground="#2E7048",
             activeforeground="#FFFFFF",
             relief="flat",
-            padx=12,
-            pady=4,
+            padx=14,
+            pady=5,
             cursor="hand2",
             font=("Segoe UI", 9, "bold"),
-        ).pack(side=tk.LEFT)
+        )
+        check_btn.pack(side=tk.LEFT)
+        _attach_hover(check_btn, "#235738", "#2E7048")
 
         # --- Recent Checks History ---
         hist_card = tk.Frame(
-            container, bg=card, highlightbackground=border, highlightthickness=1, padx=12, pady=10
+            container, bg=card, highlightbackground=border, highlightthickness=1, padx=14, pady=10
         )
         hist_card.pack(fill=tk.BOTH, expand=True)
 
         hist_top = tk.Frame(hist_card, bg=card)
-        hist_top.pack(fill=tk.X, pady=(0, 6))
+        hist_top.pack(fill=tk.X, pady=(0, 7))
 
         tk.Label(
             hist_top,
-            text="RECENT CHECKS (Double-click row to copy !blacklist)",
+            text="RECENT CHECKS",
             bg=card,
             fg=gold,
             font=("Segoe UI", 8, "bold"),
         ).pack(side=tk.LEFT)
 
+        tk.Label(
+            hist_top,
+            text="  (double-click row to copy !blacklist)",
+            bg=card,
+            fg="#7B7265",
+            font=("Segoe UI", 8),
+        ).pack(side=tk.LEFT)
+
         self._cache_btn_var = tk.StringVar(value="Clear Cache (0)")
-        tk.Button(
+        cache_btn = tk.Button(
             hist_top,
             textvariable=self._cache_btn_var,
             command=self.service.clear_cache,
-            bg="#2A251F",
+            bg="#26221C",
             fg=fg,
-            activebackground="#3A332A",
-            activeforeground="#FFFFFF",
-            relief="flat",
-            padx=8,
-            pady=2,
-            cursor="hand2",
-            font=("Segoe UI", 8),
-        ).pack(side=tk.RIGHT)
-
-        tree_frame = tk.Frame(hist_card, bg=card)
-        tree_frame.pack(fill=tk.BOTH, expand=True)
-
-        cols = ("time", "tag", "status", "detail")
-        tree = ttk.Treeview(tree_frame, columns=cols, show="headings", selectmode="browse")
-        tree.heading("time", text="Time")
-        tree.heading("tag", text="Account")
-        tree.heading("status", text="Status")
-        tree.heading("detail", text="Details")
-        tree.column("time", width=65, anchor="center", stretch=False)
-        tree.column("tag", width=165, anchor="w", stretch=False)
-        tree.column("status", width=105, anchor="center", stretch=False)
-        tree.column("detail", width=210, anchor="w", stretch=True)
-
-        tree.tag_configure("blacklisted", foreground="#FCA5A5", background="#2A1214")
-        tree.tag_configure("clean", foreground="#86EFAC")
-        tree.tag_configure("error", foreground="#FDBA74")
-        tree.tag_configure("rate_limited", foreground="#FDBA74")
-
-        scroll = ttk.Scrollbar(tree_frame, orient="vertical", command=tree.yview)
-        tree.configure(yscrollcommand=scroll.set)
-        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scroll.pack(side=tk.RIGHT, fill=tk.Y)
-        tree.bind("<Double-1>", self._on_history_double_click)
-        self._tree = tree
-
-        footer_row = tk.Frame(container, bg=bg)
-        footer_row.pack(fill=tk.X, pady=(6, 0))
-
-        self._footer_var = tk.StringVar(value=f"DPI: {self.dpi_mode} • Ready")
-        tk.Label(
-            footer_row,
-            textvariable=self._footer_var,
-            bg=bg,
-            fg=muted,
-            font=("Segoe UI", 8),
-            anchor="w",
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True)
-
-        tk.Button(
-            footer_row,
-            text="Check Updates",
-            command=self._manual_check_updates,
-            bg="#2A251F",
-            fg=fg,
-            activebackground="#3A332A",
+            activebackground="#363027",
             activeforeground="#FFFFFF",
             relief="flat",
             padx=9,
             pady=2,
             cursor="hand2",
             font=("Segoe UI", 8),
-        ).pack(side=tk.RIGHT, padx=(0, 6))
+        )
+        cache_btn.pack(side=tk.RIGHT)
+        _attach_hover(cache_btn, "#26221C", "#363027")
 
-        tk.Button(
-            footer_row,
-            text="Quit",
-            command=self.quit_app,
-            bg="#3A1D1D",
-            fg="#FECACA",
-            activebackground="#552727",
-            activeforeground="#FFFFFF",
-            relief="flat",
-            padx=10,
-            pady=2,
-            cursor="hand2",
-            font=("Segoe UI", 8, "bold"),
-        ).pack(side=tk.RIGHT)
+        tree_frame = tk.Frame(
+            hist_card, bg="#13110E", highlightbackground="#29231B", highlightthickness=1
+        )
+        tree_frame.pack(fill=tk.BOTH, expand=True)
+
+        cols = ("time", "tag", "status", "detail")
+        tree = ttk.Treeview(
+            tree_frame,
+            columns=cols,
+            show="headings",
+            selectmode="browse",
+            style="Dark.Treeview",
+        )
+        tree.heading("time", text="Time")
+        tree.heading("tag", text="Account")
+        tree.heading("status", text="Status")
+        tree.heading("detail", text="Details")
+        tree.column("time", width=66, anchor="center", stretch=False)
+        tree.column("tag", width=165, anchor="w", stretch=False)
+        tree.column("status", width=105, anchor="center", stretch=False)
+        tree.column("detail", width=215, anchor="w", stretch=True)
+
+        tree.tag_configure("blacklisted", foreground="#FCA5A5", background="#2A1214")
+        tree.tag_configure("clean", foreground="#86EFAC")
+        tree.tag_configure("error", foreground="#FDBA74")
+        tree.tag_configure("rate_limited", foreground="#FDBA74")
+
+        scroll = ttk.Scrollbar(
+            tree_frame, orient="vertical", command=tree.yview, style="Dark.Vertical.TScrollbar"
+        )
+        tree.configure(yscrollcommand=scroll.set)
+        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        tree.bind("<Double-1>", self._on_history_double_click)
+        self._tree = tree
+
+    def _on_entry_focus_in(self, wrap: tk.Frame) -> None:
+        wrap.configure(highlightbackground="#C8A86B")
+        if self._placeholder_active:
+            self._placeholder_active = False
+            self._manual_entry_var.set("")
+            self._manual_entry.configure(fg="#F3E9D2")
+
+    def _on_entry_focus_out(self, wrap: tk.Frame) -> None:
+        wrap.configure(highlightbackground="#3D3428")
+        if not self._manual_entry_var.get().strip():
+            self._placeholder_active = True
+            self._manual_entry_var.set(_PLACEHOLDER_TEXT)
+            self._manual_entry.configure(fg="#7A7164")
 
     def _toggle_pause(self) -> None:
         paused = not self.service.is_paused
         self.service.set_paused(paused)
         if paused:
-            self._pause_btn.configure(text="PAUSED (Resume)", bg="#5A2A22", fg="#FEE2E2")
+            self._pause_btn.configure(text="● PAUSED", bg="#5A2520", fg="#FEE2E2")
             self._footer_var.set("Monitoring paused.")
         else:
-            self._pause_btn.configure(text="ACTIVE (Pause)", bg="#1E462E", fg="#D1FAE5")
+            self._pause_btn.configure(text="● ACTIVE", bg="#19422A", fg="#BBF7D0")
             hk = self.cfg["hotkeys"]["manual_scan"]
             self._footer_var.set(f"Monitoring active — right-click in PoE 2 or press {hk}.")
         if self.tray is not None:
@@ -687,6 +879,7 @@ class LauncherApp:
         selected = self._pos_var.get()
         pos_val = next((val for lbl, val in _POS_OPTIONS if lbl == selected), "near_scan")
         self.service.set_overlay_position(pos_val)
+        self.root.focus_set()
 
     def _refresh_region_summary(self) -> None:
         cap = self.cfg["capture"]
@@ -702,9 +895,16 @@ class LauncherApp:
         else:
             c = cap["cursor_region"]
             self._region_info_var.set(
-                f"Around Cursor Mode: scans {c['width']} x {c['height']} px box around mouse "
-                "(or click Select Capture Region above for a fixed area)"
+                f"Around Cursor Mode: scans {c['width']} x {c['height']} px box around mouse"
             )
+
+    def _set_preview_ocr_note(self, text: str, color: str) -> None:
+        self._preview_ocr_var.set(text)
+        self._preview_ocr_lbl.configure(fg=color)
+        if text:
+            self._preview_ocr_lbl.pack(fill=tk.X, pady=(4, 0))
+        else:
+            self._preview_ocr_lbl.pack_forget()
 
     def open_region_selector(self) -> None:
         if self._selector_open:
@@ -730,8 +930,7 @@ class LauncherApp:
     def _on_region_selected(self, region: dict[str, int]) -> None:
         self.service.update_fixed_region(region, switch_to_fixed=True)
         self._refresh_region_summary()
-        self._preview_ocr_var.set("Region saved — running quick OCR test...")
-        self._preview_ocr_lbl.configure(fg="#F59E0B")
+        self._set_preview_ocr_note("Region saved — running quick OCR test...", "#F59E0B")
         self._footer_var.set(
             f"Saved OCR region: ({region['left']}, {region['top']}) {region['width']}x{region['height']} px"
         )
@@ -753,6 +952,8 @@ class LauncherApp:
             )
 
     def _run_manual_query(self) -> None:
+        if self._placeholder_active:
+            return
         tag = self._manual_entry_var.get().strip()
         if not tag:
             return
@@ -777,8 +978,7 @@ class LauncherApp:
         if self._pending_update is None:
             return
         self._update_btn.configure(state=tk.DISABLED, text="Downloading...")
-        if not self._update_progress.winfo_ismapped():
-            self._update_progress.pack(fill=tk.X, pady=(6, 0))
+        self._update_progress.pack(fill=tk.X, pady=(6, 0))
         self._update_progress["value"] = 0
         self.service.install_update_async(self._pending_update)
 
@@ -790,24 +990,28 @@ class LauncherApp:
                 break
 
             if ev_type == "ocr_loading":
+                self._status_dot.itemconfig(self._status_dot_id, fill="#F59E0B")
                 self._ocr_status_var.set(str(data.get("message", "Loading OCR model...")))
                 self._ocr_status_lbl.configure(fg="#F59E0B")
             elif ev_type == "ocr_progress":
+                self._status_dot.itemconfig(self._status_dot_id, fill="#F59E0B")
                 self._ocr_status_var.set(str(data.get("message", "Downloading OCR models...")))
                 self._ocr_status_lbl.configure(fg="#F59E0B")
-                if not self._ocr_progress.winfo_ismapped():
-                    self._ocr_progress.pack(fill=tk.X, pady=(3, 0))
-                self._ocr_progress["value"] = max(0, min(100, int(float(data.get("progress", 0.0)) * 100)))
+                self._ocr_progress.pack(fill=tk.X, pady=(4, 0))
+                self._ocr_progress["value"] = max(
+                    0, min(100, int(float(data.get("progress", 0.0)) * 100))
+                )
             elif ev_type == "ocr_ready":
-                if self._ocr_progress.winfo_ismapped():
-                    self._ocr_progress.pack_forget()
-                self._ocr_status_var.set(f"Ready • {data.get('engine_name', 'OCR')}")
-                self._ocr_status_lbl.configure(fg="#4ADE80")
+                # Always unpack unconditionally (avoids stale bar when progress & ready arrive in same tick)
+                self._ocr_progress.pack_forget()
+                self._status_dot.itemconfig(self._status_dot_id, fill="#4ADE80")
+                self._ocr_status_var.set(f"Ready  •  {data.get('engine_name', 'OCR')}")
+                self._ocr_status_lbl.configure(fg="#86EFAC")
             elif ev_type == "ocr_failed":
-                if self._ocr_progress.winfo_ismapped():
-                    self._ocr_progress.pack_forget()
+                self._ocr_progress.pack_forget()
+                self._status_dot.itemconfig(self._status_dot_id, fill="#EF4444")
                 self._ocr_status_var.set(f"OCR Error: {data.get('error', '')}")
-                self._ocr_status_lbl.configure(fg="#EF4444")
+                self._ocr_status_lbl.configure(fg="#FCA5A5")
             elif ev_type == "update_available":
                 info: UpdateInfo = data["info"]
                 self._pending_update = info
@@ -818,8 +1022,7 @@ class LauncherApp:
                 )
                 self._update_var.set(f"Update available: v{info.latest_version}{size_mb}")
                 self._update_btn.configure(state=tk.NORMAL, text="Download & Install Update")
-                if not self._update_banner.winfo_ismapped():
-                    self._update_banner.pack(fill=tk.X, pady=(0, 10), after=self._header_widget)
+                self._update_banner.pack(fill=tk.X, pady=(0, 10), after=self._header_widget)
                 self._footer_var.set(f"New release v{info.latest_version} available on GitHub.")
             elif ev_type == "update_up_to_date":
                 self._footer_var.set(f"You are on the latest version (v{__version__}).")
@@ -833,8 +1036,7 @@ class LauncherApp:
                 self.root.after(250, self.quit_app)
             elif ev_type == "update_error":
                 self._update_btn.configure(state=tk.NORMAL, text="Retry Update")
-                if self._update_progress.winfo_ismapped():
-                    self._update_progress.pack_forget()
+                self._update_progress.pack_forget()
                 self._footer_var.set(f"Update error: {data.get('error', '')}")
             elif ev_type == "config_changed":
                 self._auto_rc_var.set(bool(self.cfg["trigger"].get("auto_right_click", True)))
@@ -859,16 +1061,15 @@ class LauncherApp:
                 tags = data.get("tags", ())
                 raw_lines = data.get("raw_lines", ())
                 if tags:
-                    self._preview_ocr_var.set(f"Test OCR OK: {', '.join(tags)}")
-                    self._preview_ocr_lbl.configure(fg="#4ADE80")
+                    self._set_preview_ocr_note(f"Test OCR OK: {', '.join(tags)}", "#4ADE80")
                 elif raw_lines:
                     sample = " | ".join(raw_lines)[:75]
-                    self._preview_ocr_var.set(f"Region saved (no #tag visible; read: {sample})")
-                    self._preview_ocr_lbl.configure(fg="#D4B475")
+                    self._set_preview_ocr_note(
+                        f"Region saved (no #tag visible; read: {sample})", "#D4B475"
+                    )
                 else:
                     note = data.get("note", "Region saved — ready for right-click or manual scan.")
-                    self._preview_ocr_var.set(str(note))
-                    self._preview_ocr_lbl.configure(fg="#A69B8A")
+                    self._set_preview_ocr_note(str(note), "#9E9484")
             elif ev_type == "lookup_result":
                 entry: HistoryEntry = data["entry"]
                 badge = {

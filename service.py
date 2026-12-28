@@ -710,10 +710,10 @@ class OverlayService:
             ToastMessage(
                 toast_id="__test_clean__",
                 kind="clean",
-                title="Zeldriss#1589",
+                title="ExileDemo#4821",
                 subtitle="Not on TFT Blacklist",
                 meta="demo",
-                footer="Copied: !blacklist Zeldriss#1589",
+                footer="Copied: !blacklist ExileDemo#4821",
                 duration_ms=4200,
                 anchor_pos=anchor_pos,
                 anchor_rect=anchor_rect,

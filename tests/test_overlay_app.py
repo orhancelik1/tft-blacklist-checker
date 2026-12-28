@@ -168,7 +168,7 @@ class TestTftBlacklistClient(unittest.TestCase):
     def test_live_public_tft_api_smoke(self) -> None:
         client = TftBlacklistClient(DEFAULT_CONFIG["tft_api"])
         try:
-            res = client.check("Zeldriss#1589", bypass_cache=True)
+            res = client.check("ExileDemo#4821", bypass_cache=True)
             self.assertIn(res.status, ("clean", "blacklisted"))
         finally:
             client.close()
@@ -366,7 +366,7 @@ class TestOcrClipboardAndOverlay(unittest.TestCase):
         )
 
         cases = [
-            ("(Zeldriss#1589)", font_lat, ["Zeldriss#1589"]),
+            ("(ExileDemo#4821)", font_lat, ["ExileDemo#4821"]),
             ("(Кибер_Волк#0123)", font_lat, ["Кибер_Волк#0123"]),
             ("(ЩукаЁжЪыЭюЯ#3141)", font_lat, ["ЩукаЁжЪыЭюЯ#3141"]),
             ("(暗影刺客#4821)", font_cjk, ["暗影刺客#4821"]),

@@ -3,7 +3,7 @@
 ; Supports silent auto-updates via /SILENT /CLOSEAPPLICATIONS /LAUNCHAPP=1
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.0"
+  #define MyAppVersion "1.2.1"
 #endif
 
 #define MyAppName "TFT Blacklist Checker"
