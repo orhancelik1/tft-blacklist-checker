@@ -40,6 +40,7 @@ class HistoryEntry:
     detail: str
     cached: bool
     elapsed_ms: float
+    linked: bool | None = None
 
 
 class OverlayService:
@@ -621,14 +622,21 @@ class OverlayService:
         if res.status == "blacklisted":
             self.audio.play("blacklisted")
             reason_txt = f"Reason: {res.reason}" if res.reason else "Listed on TFT Blacklist"
-            when_txt = f"Date: {res.formatted_when}" if res.formatted_when else ""
+            detail_parts: list[str] = []
+            if res.formatted_when:
+                detail_parts.append(f"Date: {res.formatted_when}")
+            if res.linked is True:
+                detail_parts.append("Discord: Linked")
+            elif res.linked is False:
+                detail_parts.append("Discord: Not Linked")
+            detail_txt = "  •  ".join(detail_parts)
             self._push_toast(
                 ToastMessage(
                     toast_id=toast_id,
                     kind="blacklisted",
                     title=res.tag,
                     subtitle=reason_txt,
-                    detail=when_txt,
+                    detail=detail_txt,
                     meta=meta,
                     footer=footer,
                     duration_ms=int(ov_cfg.get("blacklisted_duration_ms", 8500)),
@@ -641,12 +649,24 @@ class OverlayService:
             )
         elif res.status == "clean":
             self.audio.play("clean")
+            if res.linked is True:
+                toast_kind = "clean_linked"
+                sub_txt = "Not on TFT Blacklist  •  Discord Linked"
+                detail_summary = "Not on TFT Blacklist"
+            elif res.linked is False:
+                toast_kind = "clean_unlinked"
+                sub_txt = "Not on TFT Blacklist  •  Discord Not Linked"
+                detail_summary = "Not on TFT Blacklist (unverified)"
+            else:
+                toast_kind = "clean"
+                sub_txt = "Not on TFT Blacklist"
+                detail_summary = "Not on TFT Blacklist"
             self._push_toast(
                 ToastMessage(
                     toast_id=toast_id,
-                    kind="clean",
+                    kind=toast_kind,
                     title=res.tag,
-                    subtitle="Not on TFT Blacklist",
+                    subtitle=sub_txt,
                     meta=meta,
                     footer=footer,
                     duration_ms=int(ov_cfg.get("clean_duration_ms", 3800)),
@@ -654,7 +674,6 @@ class OverlayService:
                     anchor_rect=anchor_rect,
                 )
             )
-            detail_summary = "Not on TFT Blacklist"
         elif res.status == "rate_limited":
             self.audio.play("error")
             self._push_toast(
@@ -695,6 +714,7 @@ class OverlayService:
             detail=detail_summary,
             cached=res.cached,
             elapsed_ms=res.elapsed_ms,
+            linked=res.linked,
         )
         self._emit(
             "lookup_result",
@@ -704,17 +724,30 @@ class OverlayService:
         )
 
     def send_test_toasts(self) -> None:
-        """Show sample Clean + Blacklisted click-through toasts near the scan area."""
+        """Show sample Clean (Linked), Clean (Not Linked), and Blacklisted toasts near the scan area."""
         anchor_pos, anchor_rect = self._default_anchor()
         self._push_toast(
             ToastMessage(
-                toast_id="__test_clean__",
-                kind="clean",
+                toast_id="__test_clean_linked__",
+                kind="clean_linked",
                 title="ExileDemo#4821",
-                subtitle="Not on TFT Blacklist",
+                subtitle="Not on TFT Blacklist  •  Discord Linked",
                 meta="demo",
                 footer="Copied: !blacklist ExileDemo#4821",
                 duration_ms=4200,
+                anchor_pos=anchor_pos,
+                anchor_rect=anchor_rect,
+            )
+        )
+        self._push_toast(
+            ToastMessage(
+                toast_id="__test_clean_unlinked__",
+                kind="clean_unlinked",
+                title="NewBuyerDemo#9012",
+                subtitle="Not on TFT Blacklist  •  Discord Not Linked",
+                meta="demo",
+                footer="Copied: !blacklist NewBuyerDemo#9012",
+                duration_ms=4800,
                 anchor_pos=anchor_pos,
                 anchor_rect=anchor_rect,
             )
@@ -725,7 +758,7 @@ class OverlayService:
                 kind="blacklisted",
                 title="POEGamer#1234",
                 subtitle="Reason: Stole items",
-                detail="Date: 2026-06-28",
+                detail="Date: 2026-06-28  •  Discord: Not Linked",
                 meta="demo",
                 footer="Copied: !blacklist POEGamer#1234",
                 duration_ms=6000,

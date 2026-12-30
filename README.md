@@ -13,7 +13,7 @@ A lightweight, strictly passive Windows desktop app and **click-through** in-gam
 - **All-Script Local CPU OCR (Zero OpenCV):** Custom lightweight ONNX Runtime PP-OCRv5 engine supporting **Latin, Cyrillic, Chinese, Japanese, and Korean**. On first launch, the app automatically downloads the compact language models (~41 MB total) once into `%APPDATA%\TFT-Blacklist-Checker\models` and runs 100% offline thereafter.
 - **Visual Drag-to-Select OCR Region:** Click **"Select Capture Region (Drag)"** (or press `Ctrl+Shift+R`) to draw a capture box over your PoE 2 UI, preview it anytime with a 2-second gold frame, or switch to **Around Cursor** mode in one click.
 - **Auto-Check on Right-Click (PoE 2 Focused Only):** Passively listens for short right-clicks only while PoE 2 is focused (`200ms` render delay, filters out combat skill holds `>350ms` and drags `>16px`, stays completely silent when no `#1234` tag is present).
-- **Near-Scan Click-Through Toasts:** Non-focus-stealing, click-through (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`) fade-out popups placed right beside the scanned area — great for ultrawide monitors and windowed/borderless PoE 2.
+- **Near-Scan Click-Through Toasts:** Non-focus-stealing, click-through (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`) fade-out popups placed right beside the scanned area with color-coded TFT status: **Green (`CLEAN • LINKED`)**, **Amber (`CLEAN • NOT LINKED`)**, and **Red (`BLACKLISTED` + reason & date)**.
 - **System Tray + Hybrid Discord Clipboard:** Minimizes cleanly to the Windows System Tray and optionally copies `!blacklist AccountName#1234` to the clipboard (or on demand via `F9`).
 
 ---

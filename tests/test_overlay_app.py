@@ -82,6 +82,7 @@ class TestTftBlacklistClient(unittest.TestCase):
                     {
                         "category": "poe_username",
                         "term": "POEGamer#1234",
+                        "linked": False,
                         "blacklisted": True,
                         "reason": "Stole items",
                         "when": "2026-06-28T21:20:38.000Z",
@@ -92,6 +93,7 @@ class TestTftBlacklistClient(unittest.TestCase):
                     {
                         "category": "poe_username",
                         "term": "Кибер_Волк#0123",
+                        "linked": True,
                         "blacklisted": False,
                     },
                 ),
@@ -100,6 +102,7 @@ class TestTftBlacklistClient(unittest.TestCase):
                     {
                         "category": "poe_username",
                         "term": "Кибер_Волк#0123",
+                        "linked": False,
                         "blacklisted": False,
                     },
                 ),
@@ -120,27 +123,31 @@ class TestTftBlacklistClient(unittest.TestCase):
         r1 = client.check("POEGamer#1234")
         self.assertEqual(r1.status, "blacklisted")
         self.assertTrue(r1.blacklisted)
+        self.assertIs(r1.linked, False)
         self.assertEqual(r1.reason, "Stole items")
         self.assertEqual(r1.formatted_when, "2026-06-28")
         self.assertFalse(r1.cached)
         self.assertEqual(session.calls[0][1], {"term": "POEGamer#1234"})
 
-        # 2. Cached case-insensitive lookup should not hit HTTP
+        # 2. Cached case-insensitive lookup should preserve linked status without hitting HTTP
         r1_cached = client.check("poegamer#1234")
         self.assertTrue(r1_cached.cached)
         self.assertEqual(r1_cached.status, "blacklisted")
+        self.assertIs(r1_cached.linked, False)
         self.assertEqual(len(session.calls), 1)
 
-        # 3. Clean Cyrillic lookup
+        # 3. Clean + Linked Cyrillic lookup
         r2 = client.check("Кибер_Волк#0123")
         self.assertEqual(r2.status, "clean")
         self.assertFalse(r2.blacklisted)
+        self.assertIs(r2.linked, True)
         self.assertEqual(len(session.calls), 2)
 
         # 4. Expire clean TTL -> hits API again
         fake_now[0] += 61.0
         r2_refreshed = client.check("Кибер_Волк#0123")
         self.assertFalse(r2_refreshed.cached)
+        self.assertIs(r2_refreshed.linked, False)
         self.assertEqual(len(session.calls), 3)
 
     def test_timeout_and_rate_limit_are_not_cached(self) -> None:
@@ -170,6 +177,7 @@ class TestTftBlacklistClient(unittest.TestCase):
         try:
             res = client.check("ExileDemo#4821", bypass_cache=True)
             self.assertIn(res.status, ("clean", "blacklisted"))
+            self.assertIsInstance(res.linked, bool)
         finally:
             client.close()
 
@@ -493,7 +501,24 @@ class TestOcrClipboardAndOverlay(unittest.TestCase):
                     duration_ms=300,
                 )
             )
-            mgr.push(ToastMessage("tag:b#2222", "clean", "B#2222", "Not on TFT Blacklist", duration_ms=300))
+            mgr.push(
+                ToastMessage(
+                    "tag:b#2222",
+                    "clean_linked",
+                    "B#2222",
+                    "Not on TFT Blacklist  •  Discord Linked",
+                    duration_ms=300,
+                )
+            )
+            mgr.push(
+                ToastMessage(
+                    "tag:c#3333",
+                    "clean_unlinked",
+                    "C#3333",
+                    "Not on TFT Blacklist  •  Discord Not Linked",
+                    duration_ms=300,
+                )
+            )
             time.sleep(0.25)
             root.after(0, lambda: (mgr.close(), root.destroy()))
 

@@ -18,6 +18,7 @@ class BlacklistLookupResult:
     tag: str
     status: str  # "clean", "blacklisted", "rate_limited", "error"
     blacklisted: bool
+    linked: bool | None = None
     reason: str | None = None
     when: str | None = None
     category: str | None = None
@@ -107,6 +108,7 @@ class TftBlacklistClient:
                 tag=tag,
                 status=entry.result.status,
                 blacklisted=entry.result.blacklisted,
+                linked=entry.result.linked,
                 reason=entry.result.reason,
                 when=entry.result.when,
                 category=entry.result.category,
@@ -137,6 +139,7 @@ class TftBlacklistClient:
                         tag=clean_tag,
                         status=r.status,
                         blacklisted=r.blacklisted,
+                        linked=r.linked,
                         reason=r.reason,
                         when=r.when,
                         category=r.category,
@@ -238,6 +241,8 @@ class TftBlacklistClient:
             )
 
         is_blacklisted = bool(data.get("blacklisted", False))
+        raw_linked = data.get("linked")
+        is_linked = bool(raw_linked) if isinstance(raw_linked, bool) else None
         reason = str(data["reason"]).strip() if data.get("reason") else None
         when = str(data["when"]).strip() if data.get("when") else None
         category = str(data["category"]).strip() if data.get("category") else None
@@ -246,6 +251,7 @@ class TftBlacklistClient:
             tag=tag,
             status="blacklisted" if is_blacklisted else "clean",
             blacklisted=is_blacklisted,
+            linked=is_linked,
             reason=reason,
             when=when,
             category=category,

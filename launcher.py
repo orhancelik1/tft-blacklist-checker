@@ -803,7 +803,7 @@ class LauncherApp:
         )
         tree_frame.pack(fill=tk.BOTH, expand=True)
 
-        cols = ("time", "tag", "status", "detail")
+        cols = ("time", "tag", "status", "linked", "detail")
         tree = ttk.Treeview(
             tree_frame,
             columns=cols,
@@ -814,13 +814,17 @@ class LauncherApp:
         tree.heading("time", text="Time")
         tree.heading("tag", text="Account")
         tree.heading("status", text="Status")
+        tree.heading("linked", text="Discord")
         tree.heading("detail", text="Details")
-        tree.column("time", width=66, anchor="center", stretch=False)
-        tree.column("tag", width=165, anchor="w", stretch=False)
-        tree.column("status", width=105, anchor="center", stretch=False)
-        tree.column("detail", width=215, anchor="w", stretch=True)
+        tree.column("time", width=62, anchor="center", stretch=False)
+        tree.column("tag", width=150, anchor="w", stretch=False)
+        tree.column("status", width=98, anchor="center", stretch=False)
+        tree.column("linked", width=84, anchor="center", stretch=False)
+        tree.column("detail", width=165, anchor="w", stretch=True)
 
         tree.tag_configure("blacklisted", foreground="#FCA5A5", background="#2A1214")
+        tree.tag_configure("clean_linked", foreground="#86EFAC")
+        tree.tag_configure("clean_unlinked", foreground="#FDE68A")
         tree.tag_configure("clean", foreground="#86EFAC")
         tree.tag_configure("error", foreground="#FDBA74")
         tree.tag_configure("rate_limited", foreground="#FDBA74")
@@ -1080,17 +1084,29 @@ class LauncherApp:
                 }.get(entry.status, entry.status.upper())
                 if entry.cached:
                     badge += " (cache)"
+                linked_txt = (
+                    "Linked"
+                    if entry.linked is True
+                    else ("Not Linked" if entry.linked is False else "-")
+                )
+                row_tag = entry.status
+                if entry.status == "clean":
+                    if entry.linked is True:
+                        row_tag = "clean_linked"
+                    elif entry.linked is False:
+                        row_tag = "clean_unlinked"
                 self._tree.insert(
                     "",
                     0,
-                    values=(entry.timestamp, entry.tag, badge, entry.detail),
-                    tags=(entry.status,),
+                    values=(entry.timestamp, entry.tag, badge, linked_txt, entry.detail),
+                    tags=(row_tag,),
                 )
                 children = self._tree.get_children()
                 for extra in children[100:]:
                     self._tree.delete(extra)
                 self._cache_btn_var.set(f"Clear Cache ({data.get('cache_size', 0)})")
-                self._footer_var.set(f"Last check: {entry.tag} -> {badge}")
+                link_suffix = f" ({linked_txt})" if entry.linked is not None else ""
+                self._footer_var.set(f"Last check: {entry.tag} -> {badge}{link_suffix}")
             elif ev_type == "log":
                 self._footer_var.set(str(data.get("message", "")))
 

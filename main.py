@@ -72,17 +72,22 @@ def run_single_cli_check(cfg: dict[str, Any], tag: str) -> int:
     finally:
         client.close()
 
+    link_info = (
+        " | Discord: Linked"
+        if res.linked is True
+        else (" | Discord: Not Linked" if res.linked is False else "")
+    )
     if res.status == "blacklisted":
         console.print(
             f"[bold red]BLACKLISTED[/bold red] {res.tag}  |  "
-            f"Reason: {res.reason or 'N/A'}  |  Date: {res.formatted_when or 'N/A'}  "
-            f"[dim]({res.elapsed_ms:.0f} ms)[/dim]"
+            f"Reason: {res.reason or 'N/A'}  |  Date: {res.formatted_when or 'N/A'}"
+            f"{link_info}  [dim]({res.elapsed_ms:.0f} ms)[/dim]"
         )
         return 2
     if res.status == "clean":
         console.print(
-            f"[bold green]CLEAN[/bold green] {res.tag} — Not on TFT Blacklist "
-            f"[dim]({res.elapsed_ms:.0f} ms)[/dim]"
+            f"[bold green]CLEAN[/bold green] {res.tag} — Not on TFT Blacklist"
+            f"{link_info}  [dim]({res.elapsed_ms:.0f} ms)[/dim]"
         )
         return 0
     console.print(f"[bold yellow]{res.status.upper()}[/bold yellow] {res.tag}: {res.error_message}")
@@ -118,9 +123,14 @@ def run_headless_mode(cfg: dict[str, Any], config_path: Path, dpi_mode: str) -> 
                 if entry.status == "blacklisted"
                 else ("bold green" if entry.status == "clean" else "yellow")
             )
+            link_str = (
+                " [green][Linked][/green]"
+                if entry.linked is True
+                else (" [yellow][Not Linked][/yellow]" if entry.linked is False else "")
+            )
             console.print(
                 f"[dim]{entry.timestamp}[/dim] [{color}]{entry.status.upper()}[/{color}] "
-                f"{entry.tag} — {entry.detail}"
+                f"{entry.tag}{link_str} — {entry.detail}"
             )
         elif ev_type == "log":
             console.print(f"[yellow]{data.get('message')}[/yellow]")
